@@ -158,6 +158,12 @@
   .banner{position:absolute; left:50%; top:40%; transform:translate(-50%,-50%); font-size:26px; font-weight:900; color:#fff; text-shadow:0 2px 10px #000; pointer-events:none; opacity:0; transition:opacity .3s; white-space:nowrap;}
   .banner.show{opacity:1;}
   .stars{font-size:34px; letter-spacing:6px; color:#ffd54a;}
+
+.modes{display:flex;gap:8px;margin-bottom:6px}
+.mbtn{flex:1;background:#2a2740;color:#fff;border:2px solid #4a4570;border-radius:12px;padding:8px 6px;font:inherit;font-size:15px;cursor:pointer}
+.mbtn small{display:block;font-size:11px;color:#aaa;margin-top:2px}
+.mbtn.sel{border-color:#ffd54a;background:#3a3458;box-shadow:0 0 0 2px #ffd54a44}
+.svnote{font-size:13px;color:#ccc;margin:8px 0}
 </style>
 </head>
 <body>
@@ -578,14 +584,21 @@ function openPrep(i, direct){ if(!DATA.v2.heroes.length) return ensureHero(()=>o
   $('prTitle').textContent=GLAB(UNIT.grade)+' · '+uname(UNIT); $('prBack').textContent= direct?'‹ 로비':'‹ 단원';
   const r=rec(UNIT)||{}; const mobs=UNIT.dom==='mix'?ALL_MOBS:DOM_MOBS[UNIT.dom]; const mini=UNIT.mini||(DOM_MINI[UNIT.dom]?'mini_'+DOM_MINI[UNIT.dom]:'');
   $('prBoss').innerHTML=`<h3>이 단원의 보스</h3><div class="bossbox"><img src="${ASSETS['boss_'+UNIT.boss]}" alt=""><div><b>${BOSSN[UNIT.boss]}</b><small>최종보스 · 정답을 맞히면 번개 일격!</small><div class="mobs">${mobs.slice(0,6).map(m=>`<img src="${ASSETS['mob_'+m]}" alt="">`).join('')}${mini?`<img src="${ASSETS[mini]}" alt="">`:''}</div></div></div>
-    <div class="rec">${r.plays?`최고 기록 <span class="ucard" style="display:inline;border:0;padding:0;box-shadow:none;background:none"><span class="st">${starStr(r.stars||0)}</span></span><br>최고 정답률 <b>${r.acc||0}%</b> · 도전 모드 <b>${r.wave?r.wave+'웨이브':'기록 없음'}</b> · ${r.plays}번 플레이`:(oldClear(r)?`<span class="oldc">예전 클리어</span> 예전 게임에서 클리어한 단원이에요. 별은 새로 모아요!`:'아직 기록이 없어요. 첫 도전!')}</div>`;
+    <div class="rec">${r.plays?`최고 기록 <span class="ucard" style="display:inline;border:0;padding:0;box-shadow:none;background:none"><span class="st">${starStr(r.stars||0)}</span></span><br>최고 정답률 <b>${r.acc||0}%</b> · 도전 모드 <b>${r.wave?r.wave+'웨이브':'기록 없음'}</b> · ${r.plays}번 플레이`+svRec(r):(oldClear(r)?`<span class="oldc">예전 클리어</span> 예전 게임에서 클리어한 단원이에요. 별은 새로 모아요!`:(r.sv?'<b>타워 디펜스</b> 기록 없음'+svRec(r):'아직 기록이 없어요. 첫 도전!'))}</div>`;
   renderPrepHero(); renderPrepDiff();
 }
-function renderPrepHero(){ const h=S.hero; $('prHero').innerHTML=`<h3>출전 영웅</h3><div class="phs">${HEROES.map((x,k)=>`<div class="ph${x===h?' sel':''}${owned(k)?'':' locked'}" data-k="${k}" style="--g:${GCOL[hgrade(k)]}"><img src="${ASSETS['port_'+x.img]}" alt="">${owned(k)?x.name+' '+hgrade(k):'잠김'}</div>`).join('')}</div><div class="hinfo"><b>필살기 · ${h.ult}</b><br>${h.desc}<br><span style="color:#9a96b8">정답을 맞히면 게이지가 차요. 가득 차면 버튼을 눌러 발동!</span></div>`;
+const svRec=r=>r&&r.sv?`<br>서바이벌 최고 <b>${Math.floor(r.sv.best/60)}:${String(r.sv.best%60).padStart(2,'0')}</b>${r.sv.cleared?' · <b style="color:#7dff9a">클리어 ✓</b>':''}`:'';
+const SV_ULT={meteor:'화면 안의 모든 적에게 큰 피해',shield:'6초 무적 + 주변 적을 밀어내며 피해',trap:'6초 동안 모든 적이 거의 멈춤',snipe:'체력이 많은 적 3마리에게 엄청난 피해',haste:'8초 동안 모든 무기 공격 속도 2배'};
+function renderPrepHero(){ const h=S.hero; $('prHero').innerHTML=`<h3>출전 영웅</h3><div class="phs">${HEROES.map((x,k)=>`<div class="ph${x===h?' sel':''}${owned(k)?'':' locked'}" data-k="${k}" style="--g:${GCOL[hgrade(k)]}"><img src="${ASSETS['port_'+x.img]}" alt="">${owned(k)?x.name+' '+hgrade(k):'잠김'}</div>`).join('')}</div><div class="hinfo"><b>필살기 · ${h.ult}</b><br>${(SAVE.mode==='sv'?SV_ULT[h.id]:h.desc)}<br><span style="color:#9a96b8">정답을 맞히면 게이지가 차요. 가득 차면 버튼을 눌러 발동!</span></div>`;
   $('prHero').querySelectorAll('.ph').forEach(e=>e.onclick=()=>{ if(!owned(+e.dataset.k)) return; S.hero=HEROES[+e.dataset.k]; SAVE.hero=S.hero.img; save(); renderPrepHero(); }); }
-function renderPrepDiff(){ $('prDiff').innerHTML=`<h3>난이도</h3>${DIFFS.map(d=>`<button class="dbtn${d.id===SAVE.diff?' sel':''}" style="--c:${d.c}" data-id="${d.id}">${d.name}<small>${d.d}</small></button>`).join('')}<button class="bigbtn" id="prepStart" ${QUESTIONS.length?'':'disabled style="opacity:.4"'}>${QUESTIONS.length?'전투 시작':'문제가 없어요'}</button>`;
-  $('prDiff').querySelectorAll('.dbtn').forEach(e=>e.onclick=()=>{ SAVE.diff=e.dataset.id; save(); renderPrepDiff(); });
+function renderPrepDiff(){ const sv=SAVE.mode==='sv';
+  const modes=`<h3>모드</h3><div class="modes"><button class="mbtn${sv?'':' sel'}" data-m="td">🏰 타워 디펜스<small>길목에 타워를 세워 탑을 지켜요</small></button><button class="mbtn${sv?' sel':''}" data-m="sv">⚔️ 서바이벌<small>영웅을 움직이며 5분 동안 버텨요</small></button></div>`;
+  if(sv){ $('prDiff').innerHTML=modes+`<p class="svnote">문제를 맞히면 레벨업 강화를 받아요. 영웅 등급이 높을수록 공격력·체력이 올라가요.</p><button class="bigbtn" id="prepStart" ${QUESTIONS.length?'':'disabled style="opacity:.4"'}>${QUESTIONS.length?'서바이벌 출전':'문제가 없어요'}</button>`;
+    bindModes(); $('prepStart').onclick=()=>{ if(!QUESTIONS.length) return; location.href=`survivor.html?u=${unitIdx}&h=${HEROES.indexOf(S.hero)}`; }; return; }
+  $('prDiff').innerHTML=modes+`<h3>난이도</h3>${DIFFS.map(d=>`<button class="dbtn${d.id===SAVE.diff?' sel':''}" style="--c:${d.c}" data-id="${d.id}">${d.name}<small>${d.d}</small></button>`).join('')}<button class="bigbtn" id="prepStart" ${QUESTIONS.length?'':'disabled style="opacity:.4"'}>${QUESTIONS.length?'전투 시작':'문제가 없어요'}</button>`;
+  bindModes(); $('prDiff').querySelectorAll('.dbtn').forEach(e=>e.onclick=()=>{ SAVE.diff=e.dataset.id; save(); renderPrepDiff(); });
   $('prepStart').onclick=startBattle; }
+function bindModes(){ $('prDiff').querySelectorAll('.mbtn').forEach(e=>e.onclick=()=>{ SAVE.mode=e.dataset.m; save(); renderPrepDiff(); renderPrepHero(); }); }
 $('prBack').onclick=()=>{ prepDirect ? openLobby('home') : openStage(); };
 
 function startBattle(){ const hero=S.hero; for(const k in S) delete S[k]; Object.assign(S, S0()); S.hero=hero;
