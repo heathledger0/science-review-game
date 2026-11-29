@@ -164,6 +164,7 @@
 .mbtn small{display:block;font-size:11px;color:#aaa;margin-top:2px}
 .mbtn.sel{border-color:#ffd54a;background:#3a3458;box-shadow:0 0 0 2px #ffd54a44}
 .svnote{font-size:13px;color:#ccc;margin:8px 0}
+.svb{display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; background:#3a3458; color:#cfc9ff; font-size:11px; letter-spacing:0; vertical-align:2px;} .svb.ok{background:#3b6b4a; color:#d9ffe4;}
 </style>
 </head>
 <body>
@@ -572,7 +573,7 @@ function openStage(){ show('scrStage'); $('stStars').innerHTML='★ '+totalStars
   $('gtabs').innerHTML=''; GRADES.forEach(g=>{ const b=document.createElement('button'); b.textContent=GLAB(g); b.className=g===curGrade?'on':''; b.onclick=()=>{ curGrade=g; openStage(); }; $('gtabs').appendChild(b); });
   const C=$('ucards'); C.innerHTML='';
   UNITS.map((u,i)=>[u,i]).filter(([u])=>u.grade===curGrade).sort((a,b)=>a[0].ord-b[0].ord).forEach(([u,i])=>{ const r=rec(u)||{}; const d=document.createElement('div'); d.className='ucard'+(u.no?'':' bw');
-    d.innerHTML=`<img src="${ASSETS['boss_'+u.boss]}" alt=""><div><b>${uname(u)}</b>${u.sub&&isOldDefault(stg(u).title,u)?`<small class="usub">${u.sub}</small>`:''}<small>문제 ${uq(u).length}개 · ${BOSSN[u.boss]}</small><div class="st">${starStr(r.stars||0)}${oldClear(r)?'<span class="oldc">예전 클리어</span>':''}</div></div>`;
+    d.innerHTML=`<img src="${ASSETS['boss_'+u.boss]}" alt=""><div><b>${uname(u)}</b>${u.sub&&isOldDefault(stg(u).title,u)?`<small class="usub">${u.sub}</small>`:''}<small>문제 ${uq(u).length}개 · ${BOSSN[u.boss]}</small><div class="st">${starStr(r.stars||0)}${oldClear(r)?'<span class="oldc">예전 클리어</span>':''}${r.sv?`<span class="svb${r.sv.cleared?' ok':''}">⚔️ ${r.sv.cleared?'✓':Math.floor(r.sv.best/60)+':'+String(r.sv.best%60).padStart(2,'0')}</span>`:''}</div></div>`;
     d.onclick=()=>openPrep(i); C.appendChild(d); });
   (SOON[curGrade]||[]).forEach(nm=>{ const d=document.createElement('div'); d.className='ucard soon'; d.innerHTML=`<div class="qm">?</div><div><b>${nm}</b><small>준비 중인 단원이에요</small></div>`; C.appendChild(d); });
 }
