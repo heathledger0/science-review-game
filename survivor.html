@@ -182,6 +182,14 @@ const unitRec=u=>{ const g=DATA&&DATA.grades[u.gk]; if(!g) return null; if(!g.pr
 const fmtT=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 const qp=new URLSearchParams(location.search), FROM_MAIN=qp.has('u');
 
+// ---------- 펫: 한 학기 보스 카드를 모을수록 자람 (서바이벌 전용) ----------
+const PETS=[{id:'fossil',sem:'5학년 1학기',n:'아기 화석용',ic:'🐉',b:['fossil','prism','sugar','heart'],d:'가까운 적에게 돌을 뱉어요'},
+ {id:'cloud',sem:'5학년 2학기',n:'꼬마 번개구름',ic:'🌩️',b:['sieve','storm','thermo','coal'],d:'주변 적에게 번개를 떨어뜨려요'},
+ {id:'sprout',sem:'6학년 1학기',n:'새싹 정령',ic:'🌱',b:['litmus','rhino','plant','daynight'],d:'체력을 조금씩 회복시켜요'},
+ {id:'phoenix',sem:'6학년 2학기',n:'아기 불사조',ic:'🐦‍🔥',b:['season','phoenix','eel','robot'],d:'떨어진 경험치 보석을 물어 와요'}];
+const petStage=pt=>DATA&&DATA.v2&&DATA.v2.cards?pt.b.filter(b=>DATA.v2.cards['boss_'+b]).length:0;
+const curPet=()=>{ const id=(qp.get('pet'))||(DATA&&DATA.v2&&DATA.v2.pet); const pt=PETS.find(x=>x.id===id); return pt&&petStage(pt)>0?pt:null; };
+
 // ---------- 시작 화면 ----------
 let selU=0, selH=Math.max(0,HEROES.findIndex((h,i)=>owned(i))); const grades=[...new Set(UNITS.map(u=>u.grade))]; let curG=grades[0];
 function drawStart(){
@@ -231,9 +239,9 @@ function start(ui,hi){
   const u=UNITS[ui], h=HEROES[hi];
   makeFloor(u.dom);
   const qs=parseQ(unitQ(u)); if(!qs.length) qs.push(...parseQ(u.q));
-  const gk=gradeK(hi), gm=1+0.08*gk;   // 영웅 등급: 한 등급마다 공격력·체력 +8%
+  const gk=gradeK(hi), gm=1+0.08*gk; const pt=curPet();   // 영웅 등급: 한 등급마다 공격력·체력 +8%
   G={u,h,qs:shuffle(qs.slice()),qi:0,t:0,pause:false,over:false,
-    gm, p:{x:WORLD.w/2,y:WORLD.h/2,r:11,hp:Math.round(150*gm),max:Math.round(150*gm),inv:0,face:1,spd:110},
+    gm, pet:pt?{id:pt.id,st:petStage(pt),x:WORLD.w/2-30,y:WORLD.h/2,cd:1,ph:0}:null, p:{x:WORLD.w/2,y:WORLD.h/2,r:11,hp:Math.round(150*gm),max:Math.round(150*gm),inv:0,face:1,spd:110},
     lv:1,xp:0,next:7,kills:0,correct:0,answered:0,qlog:[],
     weap:[{id:h.w,lv:1,cd:0.3}], pass:{}, gauge:0,
     en:[],pj:[],gems:[],fx:[],floats:[],chests:[],
@@ -426,6 +434,20 @@ $('pauseBtn').onclick=e=>{ e.stopPropagation(); if(!G||G.over||G.pause) return; 
   $('okb').onclick=()=>resume(); $('quitb').onclick=()=>{ $('ov').hidden=true; end(false,true); }; };
 
 // ---------- 갱신 ----------
+function petTick(dt){ const pe=G.pet; if(!pe) return; const p=G.p, f=pe.st/4; pe.ph+=dt;
+  // 따라다니기 (불사조는 보석 쪽으로 날아감)
+  let tx=p.x-p.face*26, ty=p.y-14;
+  if(pe.id==='phoenix'){ const R=110+45*pe.st; let best=null,bd=R*R; for(const g of G.gems){ if(g.pull) continue; const d=(g.x-p.x)**2+(g.y-p.y)**2; if(d<bd){bd=d;best=g;} }
+    if(best){ tx=best.x; ty=best.y; if(Math.hypot(pe.x-best.x,pe.y-best.y)<14) best.pull=true; } }
+  const sp=pe.id==='phoenix'?260:200, d=Math.hypot(tx-pe.x,ty-pe.y); if(d>2){ const m=Math.min(d,sp*dt*(d>120?2:1)); pe.x+=(tx-pe.x)/d*m; pe.y+=(ty-pe.y)/d*m; }
+  pe.face=tx>pe.x?1:-1;
+  if(pe.id==='sprout'){ if(p.hp<p.max){ p.hp=Math.min(p.max,p.hp+0.6*pe.st*dt); pe.hl=(pe.hl||0)+dt; if(pe.hl>0.8){ pe.hl=0; G.fx.push({t:'heal',x:p.x+(Math.random()-0.5)*16,y:p.y-20,life:0.7,l0:0.7}); } } return; }
+  pe.cd-=dt; if(pe.cd>0) return;
+  const base=(10+2.2*G.lv)*(0.4+0.6*f);
+  if(pe.id==='fossil'){ const t=nearest(pe.x,pe.y,260); if(!t){ pe.cd=0.3; return; } const a=Math.atan2(t.y-pe.y,t.x-pe.x); G.pj.push({t:'rock',x:pe.x,y:pe.y,vx:Math.cos(a)*300,vy:Math.sin(a)*300,r:6+pe.st,dmg:base*1.4,pierce:1+(pe.st>=4?1:0),life:1,hitSet:new Set()}); pe.cd=1.3; }
+  else if(pe.id==='cloud'){ const ts=G.en.filter(e=>(e.x-pe.x)**2+(e.y-pe.y)**2<230*230).sort(()=>Math.random()-0.5).slice(0,pe.st); if(!ts.length){ pe.cd=0.3; return; }
+    ts.forEach(e=>{ G.fx.push({t:'bolt',x1:e.x+(Math.random()-0.5)*20,y1:e.y-90,x2:e.x,y2:e.y-10,life:0.2,l0:0.2}); hitE(e,base); }); pe.cd=1.8; }
+}
 function gainXP(v){ G.xp+=v; while(G.xp>=G.next){ G.xp-=G.next; G.lv++; G.next=Math.round(7+(G.lv-1)*4.5); G.pendingLv=(G.pendingLv||0)+1; } }
 function update(dt){
   G.t+=dt; const p=G.p;
@@ -468,6 +490,7 @@ function update(dt){
   const mag=plv('magnet') ? 30+28*plv('magnet') : 0;
   for(const g of G.gems){ const d=Math.hypot(p.x-g.x,p.y-g.y); if((mag && d<mag)||g.pull){ g.pull=true; const s=Math.max(180,320-d); g.x+=(p.x-g.x)/(d||1)*s*dt; g.y+=(p.y-g.y)/(d||1)*s*dt; } if(d<p.r+19){ g.got=true; gainXP(g.v); } }
   G.gems=G.gems.filter(g=>!g.got);
+  petTick(dt);
   // 보물상자
   for(const c of G.chests){ if(Math.hypot(p.x-c.x,p.y-c.y)<p.r+16){ c.got=true; sfx('gacha_pull'); G.pendingChest=(G.pendingChest||0)+1; } }
   G.chests=G.chests.filter(c=>!c.got);
@@ -532,11 +555,16 @@ function draw(){
   { const aw=G.weap.find(w=>w.id==='acid'); if(aw){ const R=135*aMul(); const g=ctx.createRadialGradient(p.x,p.y,R*0.2,p.x,p.y,R); g.addColorStop(0,'rgba(140,255,120,0.05)'); g.addColorStop(1,'rgba(140,255,120,0.22)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,R,0,7); ctx.fill();
       ctx.strokeStyle='rgba(190,255,150,0.55)'; ctx.lineWidth=1.5; for(let i=0;i<18;i++){ const a=i*2.4+G.t*0.3, rr=((i*37+G.t*120)%R), x=p.x+Math.cos(a)*rr, y=p.y+Math.sin(a)*rr*0.8; ctx.beginPath(); ctx.moveTo(x,y-8); ctx.lineTo(x-2,y); ctx.stroke(); } } }
   { const sw=G.weap.find(w=>w.id==='sat'); if(sw) for(let i=0;i<4;i++){ const a=sw.ang+i*Math.PI/2, x=p.x+Math.cos(a)*70, y=p.y-10+Math.sin(a)*70; ctx.fillStyle='#9fb4c8'; ctx.fillRect(x-11,y-3,22,6); ctx.fillStyle='#4aa3ff'; ctx.fillRect(x-11,y-3,7,6); ctx.fillRect(x+4,y-3,7,6); ctx.fillStyle='#e8eef5'; ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); ctx.fillStyle='#ff5a6e'; ctx.beginPath(); ctx.arc(x,y,2,0,7); ctx.fill(); } }
+  if(G.pet){ const pe=G.pet, h=22+pe.st*5, bob=Math.sin(pe.ph*5)*2.5;
+    ctx.fillStyle='#0004'; ctx.beginPath(); ctx.ellipse(pe.x,pe.y+16,h*0.35,h*0.12,0,0,7); ctx.fill();
+    if(!spr('pet_'+pe.id,pe.x,pe.y+12+bob,h,pe.face<0,1)){ ctx.font=h+'px sans-serif'; ctx.textAlign='center'; ctx.fillText(PETS.find(x=>x.id===pe.id).ic,pe.x,pe.y+10+bob); }
+    if(pe.st>=4){ ctx.strokeStyle=`rgba(255,213,74,${0.35+0.25*Math.sin(pe.ph*4)})`; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(pe.x,pe.y+16,h*0.45,h*0.16,0,0,7); ctx.stroke(); } }
   // 회전 방패
   const ow=G.weap.find(w=>w.id==='orbit'); if(ow){ const L=ow.lv,n=2+(L>=3)+(L>=5)+(plv('sharp')>=2)+(L>=6?2:0),R=48+3*L; for(let i=0;i<n;i++){ const a=ow.ang+i*Math.PI*2/n, x=p.x+Math.cos(a)*R, y=p.y-10+Math.sin(a)*R;
     ctx.fillStyle='#f2c14e'; ctx.strokeStyle='#5a3b00'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,y-9); ctx.lineTo(x+8,y-5); ctx.lineTo(x+6,y+5); ctx.lineTo(x,y+9); ctx.lineTo(x-6,y+5); ctx.lineTo(x-8,y-5); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
   // 투사체
-  for(const b of G.pj){ if(b.t==='plasma'){ const g=ctx.createRadialGradient(b.x,b.y,2,b.x,b.y,b.r*1.6); g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c48bff'); g.addColorStop(0.7,'#ff5ad0'); g.addColorStop(1,'rgba(120,60,255,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*1.6,0,7); ctx.fill(); continue; }
+  for(const b of G.pj){ if(b.t==='rock'){ ctx.fillStyle='#b9a27a'; ctx.strokeStyle='#4a3b22'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(b.x,b.y-10,b.r*0.7,0,7); ctx.fill(); ctx.stroke(); continue; }
+    if(b.t==='plasma'){ const g=ctx.createRadialGradient(b.x,b.y,2,b.x,b.y,b.r*1.6); g.addColorStop(0,'#fff'); g.addColorStop(0.35,'#c48bff'); g.addColorStop(0.7,'#ff5ad0'); g.addColorStop(1,'rgba(120,60,255,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*1.6,0,7); ctx.fill(); continue; }
     if(b.t==='boom'){ ctx.save(); ctx.translate(b.x,b.y-10); ctx.rotate(b.ang); if(b.big) ctx.scale(1.5,1.5); ctx.fillStyle=b.big?'#c9e4ff':'#d9a066'; ctx.strokeStyle=b.big?'#2b5c8a':'#5b3a1e'; ctx.lineWidth=1.5; for(let k=0;k<2;k++){ ctx.rotate(Math.PI/2); ctx.beginPath(); ctx.ellipse(0,0,10,3,0,0,7); ctx.fill(); ctx.stroke(); } ctx.restore(); continue; }
     if(b.t==='fire'){ ctx.fillStyle='#ff9a3d'; ctx.beginPath(); ctx.arc(b.x,b.y-10,6,0,7); ctx.fill(); ctx.fillStyle='#ffe066'; ctx.beginPath(); ctx.arc(b.x,b.y-10,3,0,7); ctx.fill(); }
     else { ctx.save(); ctx.translate(b.x,b.y-10); ctx.rotate(b.ang); if(b.t==='arrow'){ ctx.fillStyle='#e8d9b0'; ctx.fillRect(-9,-1,16,2); ctx.fillStyle='#7ee081'; ctx.fillRect(5,-3,5,6); } else { ctx.fillStyle='#53d8fb'; ctx.fillRect(-14,-1.5,22,3); ctx.fillStyle='#fff'; ctx.fillRect(4,-1.5,6,3); } ctx.restore(); } }
@@ -544,6 +572,7 @@ function draw(){
   for(const f of G.fx){ const k=f.life/f.l0;
     if(f.t==='boom'){ ctx.strokeStyle=`rgba(255,154,61,${k})`; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(f.x,f.y-8,Math.max(0,f.max*(1-k))+f.r,0,7); ctx.stroke(); ctx.fillStyle=`rgba(255,224,102,${k*0.35})`; ctx.fill(); }
     else if(f.t==='pulse'){ ctx.strokeStyle=f.c?`rgba(255,213,74,${k})`:`rgba(201,182,255,${k})`; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(f.x,f.y-10,f.r+(f.max-f.r)*(1-k),0,7); ctx.stroke(); }
+    else if(f.t==='heal'){ ctx.fillStyle=`rgba(125,255,154,${k})`; ctx.font='bold 12px sans-serif'; ctx.fillText('+',f.x,f.y-(1-k)*16); }
     else if(f.t==='dust'){ ctx.fillStyle=`rgba(230,220,200,${k*0.45})`; ctx.beginPath(); ctx.arc(f.x,f.y,Math.max(0,3+5*(1-k)),0,7); ctx.fill(); }
     else if(f.t==='spark'){ ctx.globalAlpha=k; ctx.fillStyle=f.c; ctx.fillRect(f.x-1.5,f.y-10,3,3); ctx.globalAlpha=1; }
     else if(f.t==='meteor'){ ctx.fillStyle=`rgba(255,120,40,${k})`; ctx.beginPath(); ctx.arc(f.x,f.y-10,Math.max(0,22*(1.2-k)),0,7); ctx.fill(); ctx.strokeStyle=`rgba(255,224,102,${k})`; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(f.x+40*k,f.y-10-120*k); ctx.lineTo(f.x,f.y-10); ctx.stroke(); }
@@ -571,8 +600,9 @@ function end(win,quit){ if(G.over) return; G.over=true; G.pause=true; sfx(win?'c
   // 보상·기록 (본 게임 데이터에 저장)
   const CAP=30, dQ=Math.min(G.correct,CAP), dW=win?10:0; let recTxt='';
   if(DATA){ DATA.starDust=(DATA.starDust||0)+dQ+dW; const r=unitRec(G.u); const old=r.sv||{best:0,cleared:false};
-    const nb=tm>old.best; r.sv={best:Math.max(old.best,tm),cleared:old.cleared||!!win,plays:(old.plays||0)+1}; saveData();
-    recTxt=`<p class="dust" style="color:#ffd54a;margin:6px 0">✦ 별조각 +${dQ+dW} <small style="color:#ccc">(맞힌 문제 ${dQ}개${dW?' + 클리어 10':''}${G.correct>CAP?` · 한 판 최대 ${CAP}개`:''})</small></p><div style="font-size:14px;color:#ccc">${nb?'⏱️ 새 최고 기록! ':''}최고 생존 ${fmtT(r.sv.best)}${r.sv.cleared?' · 클리어 ✓':''}</div>`; }
+    const nb=tm>old.best; r.sv={best:Math.max(old.best,tm),cleared:old.cleared||!!win,plays:(old.plays||0)+1};
+    let gotCard=null; if(win && G.u.boss!=='chimera'){ const cid='boss_'+G.u.boss; DATA.v2.cards=DATA.v2.cards||{}; if(!DATA.v2.cards[cid]){ DATA.v2.cards[cid]=1; gotCard=BOSSN[G.u.boss]||'보스'; } } saveData();
+    recTxt=(gotCard?`<p style="color:#ff9af0;margin:4px 0">🃏 보스 카드 획득! <b>${gotCard}</b></p>`:'')+`<p class="dust" style="color:#ffd54a;margin:6px 0">✦ 별조각 +${dQ+dW} <small style="color:#ccc">(맞힌 문제 ${dQ}개${dW?' + 클리어 10':''}${G.correct>CAP?` · 한 판 최대 ${CAP}개`:''})</small></p><div style="font-size:14px;color:#ccc">${nb?'⏱️ 새 최고 기록! ':''}최고 생존 ${fmtT(r.sv.best)}${r.sv.cleared?' · 클리어 ✓':''}</div>`; }
   else recTxt='<div style="font-size:13px;color:#aaa;margin-top:6px">본 게임을 한 번 실행하면 별조각과 기록이 저장돼요.</div>';
   $('ov').hidden=false; $('pan').innerHTML=`<div class="tag g" style="font-size:22px;color:${win?'#7dff9a':'#ff6b81'}">${win?'승리! 단원 보스를 물리쳤어요':(quit?'그만했어요':'쓰러졌어요…')}</div>
    <div class="res">버틴 시간 <b>${Math.floor(tm/60)}분 ${tm%60}초</b> · 레벨 <b>${G.lv}</b> · 처치 <b>${G.kills}</b><br>문제 <b>${G.correct}/${G.answered}</b> (정답률 ${acc}%)<br>무기: ${G.weap.map(wname).join(' · ')}</div>
