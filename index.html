@@ -165,6 +165,19 @@
 .mbtn.sel{border-color:#ffd54a;background:#3a3458;box-shadow:0 0 0 2px #ffd54a44}
 .svnote{font-size:13px;color:#ccc;margin:8px 0}
 .svb{display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; background:#3a3458; color:#cfc9ff; font-size:11px; letter-spacing:0; vertical-align:2px;} .svb.ok{background:#3b6b4a; color:#d9ffe4;}
+
+.pmodes{display:flex; gap:10px; padding:0 12px 8px;}
+.pmb{flex:1; display:flex; align-items:center; gap:10px; padding:8px 14px; border-radius:14px; border:3px solid #45407a; background:#1f1c38; color:#8f8ab8; font:inherit; cursor:pointer; text-align:left; box-shadow:0 4px 0 #0006; transition:transform .1s;}
+.pmb .pi{font-size:30px; filter:grayscale(.8) opacity(.6);}
+.pmb b{display:block; font-size:20px; font-family:'Galmuri11',sans-serif; color:#8f8ab8;}
+.pmb small{display:block; font-size:12px; color:#77729c;}
+.pmb.sel .pi{filter:none;} .pmb.sel b{color:#fff;} .pmb.sel small{color:#e6e2ff;}
+.pmb.td.sel{background:linear-gradient(180deg,#3d5bb0,#28407e); border-color:#ffd54a; box-shadow:0 0 0 3px #ffd54a55,0 4px 0 #0006;}
+.pmb.sv.sel{background:linear-gradient(180deg,#b23b4e,#7a2234); border-color:#ffd54a; box-shadow:0 0 0 3px #ffd54a55,0 4px 0 #0006;}
+.pmb:not(.sel):hover{border-color:#6a64a8;}
+.pmb:active{transform:translateY(3px);}
+#scrPrep.svmode .pcol{border-color:#7a3a52;}
+#scrPrep.svmode #prepStart{background:linear-gradient(180deg,#ff6b81,#d13a55); color:#fff; box-shadow:0 4px 0 #7a2234;}
 </style>
 </head>
 <body>
@@ -219,6 +232,7 @@
 </div>
 <div class="scr solid" id="scrPrep" hidden>
   <div class="ltop"><button class="back" id="prBack">‹ 단원</button><b class="gt" id="prTitle"></b><span class="sp"></span></div>
+  <div class="pmodes" id="prModes"></div>
   <div class="prep">
     <div class="pcol" id="prBoss"></div>
     <div class="pcol" id="prHero"></div>
@@ -593,13 +607,14 @@ const SV_ULT={meteor:'화면 안의 모든 적에게 큰 피해',shield:'6초 �
 function renderPrepHero(){ const h=S.hero; $('prHero').innerHTML=`<h3>출전 영웅</h3><div class="phs">${HEROES.map((x,k)=>`<div class="ph${x===h?' sel':''}${owned(k)?'':' locked'}" data-k="${k}" style="--g:${GCOL[hgrade(k)]}"><img src="${ASSETS['port_'+x.img]}" alt="">${owned(k)?x.name+' '+hgrade(k):'잠김'}</div>`).join('')}</div><div class="hinfo"><b>필살기 · ${h.ult}</b><br>${(SAVE.mode==='sv'?SV_ULT[h.id]:h.desc)}<br><span style="color:#9a96b8">정답을 맞히면 게이지가 차요. 가득 차면 버튼을 눌러 발동!</span></div>`;
   $('prHero').querySelectorAll('.ph').forEach(e=>e.onclick=()=>{ if(!owned(+e.dataset.k)) return; S.hero=HEROES[+e.dataset.k]; SAVE.hero=S.hero.img; save(); renderPrepHero(); }); }
 function renderPrepDiff(){ const sv=SAVE.mode==='sv';
-  const modes=`<h3>모드</h3><div class="modes"><button class="mbtn${sv?'':' sel'}" data-m="td">🏰 타워 디펜스<small>길목에 타워를 세워 탑을 지켜요</small></button><button class="mbtn${sv?' sel':''}" data-m="sv">⚔️ 서바이벌<small>영웅을 움직이며 5분 동안 버텨요</small></button></div>`;
+  $('prModes').innerHTML=`<button class="pmb td${sv?'':' sel'}" data-m="td"><span class="pi">🏰</span><span><b>타워 디펜스</b><small>길목에 타워를 세워 탑을 지켜요</small></span></button><button class="pmb sv${sv?' sel':''}" data-m="sv"><span class="pi">⚔️</span><span><b>서바이벌</b><small>영웅을 직접 움직이며 5분 동안 버텨요</small></span></button>`;
+  $('scrPrep').classList.toggle('svmode',sv); const modes='';
   if(sv){ $('prDiff').innerHTML=modes+`<p class="svnote">문제를 맞히면 레벨업 강화를 받아요. 영웅 등급이 높을수록 공격력·체력이 올라가요.</p><button class="bigbtn" id="prepStart" ${QUESTIONS.length?'':'disabled style="opacity:.4"'}>${QUESTIONS.length?'서바이벌 출전':'문제가 없어요'}</button>`;
     bindModes(); $('prepStart').onclick=()=>{ if(!QUESTIONS.length) return; location.href=`survivor.html?u=${unitIdx}&h=${HEROES.indexOf(S.hero)}`; }; return; }
   $('prDiff').innerHTML=modes+`<h3>난이도</h3>${DIFFS.map(d=>`<button class="dbtn${d.id===SAVE.diff?' sel':''}" style="--c:${d.c}" data-id="${d.id}">${d.name}<small>${d.d}</small></button>`).join('')}<button class="bigbtn" id="prepStart" ${QUESTIONS.length?'':'disabled style="opacity:.4"'}>${QUESTIONS.length?'전투 시작':'문제가 없어요'}</button>`;
   bindModes(); $('prDiff').querySelectorAll('.dbtn').forEach(e=>e.onclick=()=>{ SAVE.diff=e.dataset.id; save(); renderPrepDiff(); });
   $('prepStart').onclick=startBattle; }
-function bindModes(){ $('prDiff').querySelectorAll('.mbtn').forEach(e=>e.onclick=()=>{ SAVE.mode=e.dataset.m; save(); renderPrepDiff(); renderPrepHero(); }); }
+function bindModes(){ $('prModes').querySelectorAll('.pmb').forEach(e=>e.onclick=()=>{ SAVE.mode=e.dataset.m; save(); renderPrepDiff(); renderPrepHero(); }); }
 $('prBack').onclick=()=>{ prepDirect ? openLobby('home') : openStage(); };
 
 function startBattle(){ const hero=S.hero; for(const k in S) delete S[k]; Object.assign(S, S0()); S.hero=hero;
