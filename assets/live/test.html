@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지식의 탑 · 함께하기 연결 시험</title>
+<style>
+  body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1b1830;color:#fff;}
+  main{max-width:640px;margin:0 auto;padding:18px;}
+  h1{font-size:22px;margin:0 0 4px;color:#ffd54a;}
+  p.sub{color:#bbb;margin:0 0 16px;font-size:14px;line-height:1.6;}
+  .row{display:flex;align-items:center;gap:12px;background:#26223f;border-radius:12px;padding:12px 14px;margin-bottom:10px;}
+  .ic{font-size:26px;width:34px;text-align:center;}
+  .row b{display:block;font-size:16px;}
+  .row small{color:#aaa;font-size:12px;}
+  .ok{border-left:6px solid #7dff9a;} .no{border-left:6px solid #ff6b81;} .wait{border-left:6px solid #888;}
+  #peers{font-size:40px;font-weight:800;color:#7dff9a;}
+  button{font:inherit;font-size:17px;font-weight:700;padding:10px 18px;border-radius:12px;border:0;background:#ffd54a;color:#2a2200;}
+  #log{background:#120f22;border-radius:10px;padding:10px;font-size:13px;color:#ccc;min-height:60px;max-height:160px;overflow:auto;margin-top:10px;}
+  #summary{font-size:18px;font-weight:800;margin:14px 0;padding:12px;border-radius:12px;text-align:center;}
+</style>
+</head>
+<body>
+<main>
+  <h1>함께하기 연결 시험</h1>
+  <p class="sub">학교 와이파이에 연결된 태블릿에서 열어 주세요. 10초쯤 기다리면 결과가 나옵니다.<br>
+  태블릿 2대 이상으로 동시에 열면 '지금 접속한 기기' 숫자가 함께 올라가야 합니다.</p>
+
+  <div class="row wait" id="r1"><div class="ic">⏳</div><div><b>1. 서버 주소 열기</b><small id="d1">확인 중…</small></div></div>
+  <div class="row wait" id="r2"><div class="ic">⏳</div><div><b>2. 실시간 연결 (웹소켓)</b><small id="d2">확인 중…</small></div></div>
+  <div class="row wait" id="r3"><div class="ic">⏳</div><div><b>3. 다른 기기와 주고받기</b><small id="d3">확인 중…</small></div></div>
+
+  <div id="summary"></div>
+
+  <div class="row"><div><b>지금 접속한 기기</b><small>이 페이지를 열어 둔 기기 수</small></div><div id="peers" style="margin-left:auto">-</div></div>
+  <button id="hello">👋 다른 기기에 인사 보내기</button>
+  <div id="log"></div>
+</main>
+<script src="supabase.js"></script>
+<script>
+const REF='jlqwuakhiedannqlwghh', URL_='https://'+REF+'.supabase.co';
+const KEY='sb_publishable_f_NeoiVkU94fF7E0usxFZA_p4qO2ZZq';
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpscXd1YWtoaWVkYW5ucWx3Z2hoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NjE2NDUsImV4cCI6MjExMzEzNzY0NX0.xRHke604-yOVUSpvgc7_YXN62uXp-4kL7jRuMvFC6Yw';
+const $=id=>document.getElementById(id);
+const me='기기-'+Math.random().toString(36).slice(2,6);
+const res={};
+function set(n,ok,msg){ res[n]=ok; const r=$('r'+n); r.className='row '+(ok?'ok':'no'); r.querySelector('.ic').textContent=ok?'✅':'❌'; $('d'+n).textContent=msg; summary(); }
+function log(t){ const d=document.createElement('div'); d.textContent=new Date().toLocaleTimeString()+'  '+t; $('log').prepend(d); }
+function summary(){ const s=$('summary'); if(res[1]===undefined||res[2]===undefined||res[3]===undefined) return;
+  if(res[1]&&res[2]&&res[3]){ s.style.background='#1f4d2c'; s.textContent='🎉 이 와이파이에서 함께하기를 쓸 수 있어요'; }
+  else if(res[1]&&!res[2]){ s.style.background='#5a1f2a'; s.textContent='웹페이지는 열리지만 실시간 연결이 막혀 있어요'; }
+  else if(!res[1]){ s.style.background='#5a1f2a'; s.textContent='서버 주소 자체가 막혀 있어요'; }
+  else { s.style.background='#5a4a1f'; s.textContent='연결은 되지만 주고받기가 불안정해요'; } }
+log('내 이름: '+me);
+
+// 1. 일반 연결
+const t1=setTimeout(()=>set(1,false,'10초 안에 응답이 없어요 (차단되었을 수 있음)'),10000);
+fetch(URL_+'/auth/v1/health',{headers:{apikey:ANON}}).then(r=>{ clearTimeout(t1); set(1,r.ok,r.ok?'응답 받음 ('+r.status+')':'응답 이상 ('+r.status+')'); })
+  .catch(e=>{ clearTimeout(t1); set(1,false,'열 수 없어요: '+e.message); });
+
+// 2. 웹소켓 직접 연결
+try{
+  const ws=new WebSocket('wss://'+REF+'.supabase.co/realtime/v1/websocket?apikey='+ANON+'&vsn=1.0.0');
+  const t2=setTimeout(()=>{ set(2,false,'10초 안에 연결되지 않았어요'); try{ws.close();}catch(_){} },10000);
+  ws.onopen=()=>{ clearTimeout(t2); set(2,true,'연결 성공'); setTimeout(()=>ws.close(),500); };
+  ws.onerror=()=>{ clearTimeout(t2); if(res[2]===undefined) set(2,false,'연결이 거부되었어요'); };
+}catch(e){ set(2,false,'이 브라우저에서 실행할 수 없어요'); }
+
+// 3. 다른 기기와 주고받기 (참가자 수 + 인사)
+let ch=null;
+try{
+  const sb=supabase.createClient(URL_,KEY);
+  ch=sb.channel('test-room',{config:{presence:{key:me},broadcast:{self:true}}});
+  const t3=setTimeout(()=>{ if(res[3]===undefined) set(3,false,'방에 들어가지 못했어요'); },12000);
+  ch.on('presence',{event:'sync'},()=>{ $('peers').textContent=Object.keys(ch.presenceState()).length; })
+    .on('broadcast',{event:'hi'},({payload})=>{ log((payload.from===me?'나':payload.from)+' → 👋 인사'); if(res[3]===undefined){ clearTimeout(t3); set(3,true,'메시지 주고받기 성공'); } })
+    .subscribe(async st=>{ log('상태: '+st);
+      if(st==='SUBSCRIBED'){ await ch.track({at:Date.now()}); ch.send({type:'broadcast',event:'hi',payload:{from:me}}); }
+      if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){ clearTimeout(t3); if(res[3]===undefined) set(3,false,'방 연결 실패 ('+st+')'); } });
+}catch(e){ set(3,false,'시작하지 못했어요: '+e.message); }
+$('hello').onclick=()=>{ if(ch) ch.send({type:'broadcast',event:'hi',payload:{from:me}}); };
+</script>
+</body>
+</html>
