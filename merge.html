@@ -136,6 +136,9 @@ function img(k,path){ if(IMG[k]) return IMG[k]; const im=new Image(); im.src=pat
 Object.values(UT).forEach(u=>img(u.img));
 ['earth','matter','energy','life'].forEach(d=>img('bg_'+d,`assets/v2/bg_${d}.jpg`));
 Object.values(DOM_MOBS).flat().forEach(m=>img('mob_'+m)); Object.values(DOM_MINI).forEach(m=>img('mini_'+m));
+const FACE={sword:1,archer:1,mage:-1,spear:1,crossbow:1,frost:-1,knight:-1,hunter:1,wizard:-1,sniper:1,time:-1,dragon:1};
+const TINT={}; function tinted(key,color){ const id=key+color; if(TINT[id]) return TINT[id]; const im=IMG[key]; if(!im||!im.complete||!im.width) return null; const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0); x.globalCompositeOperation='source-atop'; x.fillStyle=color; x.fillRect(0,0,c.width,c.height); return TINT[id]=c; }
+function sprT(ctx,key,color,a,cx,by,h,flip){ const c=tinted(key,color); if(!c) return; const w=c.width*h/c.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); ctx.globalAlpha=a; ctx.drawImage(c,-w/2,-h,w,h); ctx.restore(); }
 function spr(ctx,key,cx,by,h,flip,alpha){ const im=IMG[key]||img(key); if(!im.complete||!im.width) return; const w=im.width*h/im.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); if(alpha!=null) ctx.globalAlpha=alpha; ctx.drawImage(im,-w/2,-h,w,h); ctx.restore(); }
 
 // ---------- 문제(본편과 같은 저장 열쇠를 읽기만 한다: 선생님이 고친 문제가 있으면 그것을 씀) ----------
@@ -171,9 +174,9 @@ let scale=1, offX=0, offY=0, dpr=1;
 function resize(){ const r=$('mapwrap').getBoundingClientRect(); dpr=window.devicePixelRatio||1; cv.width=r.width*dpr; cv.height=r.height*dpr; scale=Math.min(r.width/LW,r.height/LH); offX=(r.width-LW*scale)/2; offY=(r.height-LH*scale)/2; placePop(); }
 addEventListener('resize',resize);
 
-let S=null, UNIT=null, Q=null, raf=0, lastT=0, sel=-1, floats=[], parts=[], shake=0;
+let S=null, UNIT=null, Q=null, raf=0, lastT=0, sel=-1, floats=[], parts=[], vfx=[], shake=0, freeze=0;
 function start(u){
-  UNIT=u; S=MG.create(u); sel=-1; floats=[]; parts=[]; shake=0;
+  UNIT=u; S=MG.create(u); sel=-1; floats=[]; parts=[]; vfx=[]; shake=0; freeze=0;
   const qs=questionsOf(u);
   Q={all:qs, queue:shuffle(qs.slice()), retry:[], q:null, state:'break', timer:1.0, combo:0, answered:0, correct:0, maxCombo:0};
   $('scrStart').hidden=true; $('scrGame').hidden=false; $('endOv').hidden=true; $('hLim').textContent=CFG.limit;
@@ -238,8 +241,15 @@ function handleEvents(){ for(const e of S.ev){
     if(e.g>=3) showBanner(`✨ ${GR[e.g].n} ${UT[e.key].n} 등장! ✨`,1800); }
   else if(e.e==='mergeOut'){ const [x,y]=cellCenter(e.i); burst(x,y,8,['#fff','#ffe066'],60,2.5); }
   else if(e.e==='sell'){ const [x,y]=cellCenter(e.i); floatText(x,y-20,`+${e.v}G`,'#ffd54a',14); }
+  else if(e.e==='hit'){ const big=e.v>=250; floats.push({x:e.x+(Math.random()*14-7),y:e.y-18,txt:Math.round(e.v)+(e.crit?'!':''),c:e.crit?'#ffd54a':big?'#ffb13d':'#fff',size:e.crit?18:big?17:12,t:0.7,pop:e.crit?1:0});
+    SND.play('hit',0.25); if(e.crit){ freeze=Math.max(freeze,0.04); burst(e.x,e.y,6,['#ffd54a','#fff'],110,2.5); } }
+  else if(e.e==='slash'){ const ang=Math.atan2(e.y-e.fy,e.x-e.fx); vfx.push({type:'slash',x:e.x,y:e.y,a:ang,c:e.c,g:e.g,fire:e.fire,t:0.22,T:0.22});
+    burst(e.x,e.y,e.g>=2?10:6,[e.c,'#fff'],e.g>=2?150:110,e.g>=2?3.5:2.5); shake=Math.max(shake,e.g>=4?9:e.g>=2?4:2); if(e.g>=3) freeze=Math.max(freeze,0.05); }
+  else if(e.e==='boom'){ vfx.push({type:'boom',x:e.x,y:e.y,r:e.r,c:e.c,fire:e.fire,t:0.35,T:0.35}); burst(e.x,e.y,e.fire?22:10,e.fire?['#ff6a3d','#ffd54a','#fff']:[e.c,'#fff'],e.fire?200:120,e.fire?4:2.6); if(e.r>=80) shake=Math.max(shake,6); }
+  else if(e.e==='beam'){ vfx.push({type:'beam',x1:e.x1,y1:e.y1,x2:e.x2,y2:e.y2,c:e.c,t:0.25,T:0.25}); burst(e.x2,e.y2,14,[e.c,'#fff'],180,3); shake=Math.max(shake,5); freeze=Math.max(freeze,0.05); }
+  else if(e.e==='shotHit'){ burst(e.x,e.y,e.mv==='orb'?7:4,[e.c,'#fff'],e.mv==='orb'?100:70,2.2); vfx.push({type:'pop',x:e.x,y:e.y,c:e.c,t:0.15,T:0.15}); }
   else if(e.e==='kill'){ SND.play(e.boss?'boss_kill':'kill',e.boss?0.8:0.35); burst(e.x,e.y,e.boss?30:6,['#ddd','#fff','#ffe066'],e.boss?170:90,e.boss?5:2.6); }
-  else if(e.e==='bossKill'){ shake=14; if(!S.over) showBanner('보스 처치! 🎉',1600); }
+  else if(e.e==='bossKill'){ shake=14; freeze=0.3; if(!S.over) showBanner('보스 처치! 🎉',1600); }
   else if(e.e==='over'){ setTimeout(endGame,700); }
 } S.ev.length=0; }
 
@@ -253,7 +263,8 @@ function toStart(){ cancelAnimationFrame(raf); S=null; $('endOv').hidden=true; $
 $('quitBtn').onclick=toStart;
 
 function loop(now){ const dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
-  if(!S.over){ MG.update(S,dt); updateQuiz(dt); }
+  if(freeze>0) freeze-=dt; else if(!S.over) MG.update(S,dt);
+  if(!S.over) updateQuiz(dt);
   handleEvents(); draw(dt); hud(); if(sel>=0&&!S.cells[sel]){ sel=-1; showPop(); } else if(sel>=0) $('cpMerge').disabled=!MG.canMerge(S,sel);
   raf=requestAnimationFrame(loop); }
 
@@ -280,27 +291,45 @@ function draw(dt){
     if(!c) continue; const u=UT[c.key], [cx,cy]=cellCenter(i);
     // 등급 받침
     const g=u.g; ctx.save(); ctx.globalAlpha=0.5+(g>=3?0.25*Math.sin(S.t*5):0); const grd=ctx.createRadialGradient(cx,cy+24,2,cx,cy+24,34); grd.addColorStop(0,GR[g].c); grd.addColorStop(1,'transparent'); ctx.fillStyle=grd; ctx.fillRect(cx-40,cy-10,80,46); ctx.restore();
-    const pop=Math.max(0,1-(S.t-c.born)*5), atk=c.atk||0; const h=(g>=4?64:g>=2?56:50)*(1+pop*0.4);
-    spr(ctx,u.img,cx+(atk?2:0),cy+CH/2-10,h,false);
+    const pop=Math.max(0,1-(S.t-c.born)*5); const h=(g>=4?64:g>=2?56:50)*(1+pop*0.4);
+    const face=c.face||FACE[c.key], flip=face!==FACE[c.key]; let ox=0, oy=0, sq=1;
+    const breath=Math.sin(S.t*3+i*1.7); oy=breath*1.2; sq=1+breath*0.02;
+    if(c.lunge){ // 근접: 몬스터 쪽으로 뛰어들었다가 돌아옴
+      const L=c.lunge, k=L.t/L.dur, dx=L.tx-cx, dy=L.ty-(cy+10), D=Math.hypot(dx,dy)||1, reach=Math.min(D-14,g>=4?110:80);
+      const f= k<0.38? 1-Math.pow(1-k/0.38,3) : k<0.55? 1 : 1-(k-0.55)/0.45;
+      ox=dx/D*reach*f; oy+=dy/D*reach*f-Math.sin(Math.min(1,k/0.38)*Math.PI)*10*(k<0.38?1:0);
+      if(k<0.5) for(let j=1;j<=3;j++){ const fj=Math.max(0,f-j*0.18); sprT(ctx,u.img,u.c,0.25-j*0.06,cx+dx/D*reach*fj,cy+CH/2-10+dy/D*reach*fj,h,flip); } }
+    else if(c.atk>0){ const k=c.atk/0.25; ox=-face*4*k; sq=1-0.06*k; } // 원거리: 쏠 때 뒤로 반동
+    ctx.save(); ctx.translate(cx+ox,cy+CH/2-10+oy); ctx.scale(1/sq,sq); spr(ctx,u.img,0,0,h,flip); ctx.restore();
     // 별(등급)
     ctx.fillStyle=GR[g].c; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('★'.repeat(g+1),cx,y+CH-6);
   }
   // 몬스터
   for(const m of S.mobs){ const flip=MG.posAt(m.d+2)[0]-m.x>0.5; // 그림은 왼쪽을 보고 있어 오른쪽으로 갈 때 뒤집음
-    const bob=Math.sin(S.t*8+m.id)*1.5; spr(ctx,m.key,m.x,m.y+m.h*0.45+bob,m.h,flip, m.hitT>0?0.6:null);
+    const bob=Math.sin(S.t*8+m.id)*1.5, kb=m.kbT?m.kbT/0.15:0, hh=m.h*(1-kb*0.15);
+    spr(ctx,m.key,m.x,m.y+m.h*0.45+bob,hh,flip); if(m.hitT>0) sprT(ctx,m.key,'#ffffff',Math.min(0.85,m.hitT/0.12),m.x,m.y+m.h*0.45+bob,hh,flip);
     if(m.slowT>0){ ctx.fillStyle='rgba(120,200,255,0.25)'; ctx.beginPath(); ctx.arc(m.x,m.y,m.h*0.45,0,Math.PI*2); ctx.fill(); }
     const bw=m.boss?60:28, by=m.y-m.h*0.6-6; ctx.fillStyle='#000a'; ctx.fillRect(m.x-bw/2,by,bw,m.boss?6:4); ctx.fillStyle=m.boss?'#ff6b81':'#7ee081'; ctx.fillRect(m.x-bw/2,by,bw*Math.max(0,m.hp/m.max),m.boss?6:4);
     if(m.boss){ ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.fillText(m.k==='boss'?BOSSN[UNIT.boss]:'중간 보스',m.x,by-4); } }
-  // 공격 효과
-  for(const f of S.fx){ const a=Math.min(1,f.t/0.18); ctx.globalAlpha=a;
-    if(f.type==='boom'){ ctx.strokeStyle=f.c; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(f.x,f.y,f.r*(1-f.t/0.3*0.6),0,Math.PI*2); ctx.stroke(); }
-    else if(f.type==='slash'){ ctx.strokeStyle=f.c; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(f.x2,f.y2,12,-0.6,1.4); ctx.stroke(); }
-    else if(f.type==='beam'||f.type==='fire'){ ctx.strokeStyle=f.c; ctx.lineWidth=f.type==='fire'?6:3; ctx.beginPath(); ctx.moveTo(f.x1,f.y1); ctx.lineTo(f.x2,f.y2); ctx.stroke(); }
-    else { const k=1-f.t/0.18; const px=f.x1+(f.x2-f.x1)*k, py=f.y1+(f.y2-f.y1)*k; ctx.fillStyle=f.c; ctx.beginPath(); ctx.arc(px,py,f.type==='bolt'?5:3,0,Math.PI*2); ctx.fill(); } }
+  // 날아가는 화살·마법 구슬
+  for(const sh of S.shots){ const ang=Math.atan2(sh.vy||0,sh.vx||1);
+    if(sh.mv==='arrow'){ ctx.save(); ctx.translate(sh.x,sh.y); ctx.rotate(ang); ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-26,0); ctx.lineTo(-8,0); ctx.stroke();
+      ctx.strokeStyle='#8a5a2b'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(6,0); ctx.stroke(); ctx.fillStyle='#e8e8e8'; ctx.beginPath(); ctx.moveTo(11,0); ctx.lineTo(4,-4); ctx.lineTo(4,4); ctx.fill();
+      ctx.fillStyle=sh.c; ctx.fillRect(-14,-3,4,6); ctx.restore(); }
+    else { const r=UT[sh.key].g>=2?8:6; const grd=ctx.createRadialGradient(sh.x,sh.y,1,sh.x,sh.y,r*2.2); grd.addColorStop(0,'#fff'); grd.addColorStop(0.35,sh.c); grd.addColorStop(1,'transparent'); ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(sh.x,sh.y,r*2.2,0,Math.PI*2); ctx.fill();
+      if(Math.random()<0.6) parts.push({x:sh.x,y:sh.y,vx:(Math.random()-0.5)*30,vy:(Math.random()-0.5)*30,s:2+Math.random()*2,c:sh.c,t:0.3}); } }
+  for(const f of vfx){ f.t-=dt; const k=1-f.t/f.T; ctx.globalAlpha=Math.max(0,Math.min(1,f.t/f.T*1.6));
+    if(f.type==='slash'){ const R=(f.g>=4?46:f.g>=2?34:26)*(0.7+k*0.5); ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.a);
+      ctx.strokeStyle=f.fire?'#ff6a3d':f.c; ctx.lineWidth=f.g>=2?10:7; ctx.beginPath(); ctx.arc(-R*0.4,0,R,-1.1+k*0.6,1.1+k*0.6); ctx.stroke();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=f.g>=2?4:3; ctx.beginPath(); ctx.arc(-R*0.4,0,R,-0.9+k*0.6,0.9+k*0.6); ctx.stroke(); ctx.restore(); }
+    else if(f.type==='boom'){ const R=f.r*(0.35+k*0.75); ctx.fillStyle=f.fire?'rgba(255,120,40,0.35)':f.c+'55'; ctx.beginPath(); ctx.arc(f.x,f.y,R,0,Math.PI*2); ctx.fill(); ctx.strokeStyle=f.fire?'#ffd54a':f.c; ctx.lineWidth=4*(1-k)+1; ctx.beginPath(); ctx.arc(f.x,f.y,R,0,Math.PI*2); ctx.stroke(); }
+    else if(f.type==='beam'){ ctx.strokeStyle=f.c; ctx.lineWidth=10*(1-k)+2; ctx.beginPath(); ctx.moveTo(f.x1,f.y1); ctx.lineTo(f.x2,f.y2); ctx.stroke(); ctx.strokeStyle='#fff'; ctx.lineWidth=3*(1-k)+1; ctx.beginPath(); ctx.moveTo(f.x1,f.y1); ctx.lineTo(f.x2,f.y2); ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(f.x1,f.y1,9*(1-k),0,Math.PI*2); ctx.fill(); }
+    else if(f.type==='pop'){ ctx.strokeStyle=f.c; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(f.x,f.y,6+k*14,0,Math.PI*2); ctx.stroke(); } }
+  vfx=vfx.filter(f=>f.t>0);
   ctx.globalAlpha=1;
   for(const p of parts){ p.t-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=260*dt; ctx.globalAlpha=Math.max(0,Math.min(1,p.t*2.5)); ctx.fillStyle=p.c; ctx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s); } ctx.globalAlpha=1; parts=parts.filter(p=>p.t>0);
   ctx.textAlign='center';
-  for(const f of floats){ f.t-=dt; f.y-=22*dt; ctx.globalAlpha=Math.min(1,f.t*2); ctx.font=`bold ${f.size}px sans-serif`; ctx.lineWidth=4; ctx.strokeStyle='#000'; ctx.strokeText(f.txt,f.x,f.y); ctx.fillStyle=f.c; ctx.fillText(f.txt,f.x,f.y); } ctx.globalAlpha=1; floats=floats.filter(f=>f.t>0);
+  for(const f of floats){ f.t-=dt; f.y-=22*dt; ctx.globalAlpha=Math.min(1,f.t*2); const fs=f.size*(f.pop&&f.t>0.55?1.4:1); ctx.font=`bold ${fs}px sans-serif`; ctx.lineWidth=4; ctx.strokeStyle='#000'; ctx.strokeText(f.txt,f.x,f.y); ctx.fillStyle=f.c; ctx.fillText(f.txt,f.x,f.y); } ctx.globalAlpha=1; floats=floats.filter(f=>f.t>0);
   // 몬스터가 많아지면 붉은 경고
   const p=MG.aliveCount(S)/CFG.limit; if(p>0.7){ ctx.strokeStyle=`rgba(255,60,80,${0.3+0.3*Math.sin(S.t*8)})`; ctx.lineWidth=8; ctx.strokeRect(4,4,LW-8,LH-8); }
 }
