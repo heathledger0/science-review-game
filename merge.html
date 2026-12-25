@@ -134,6 +134,7 @@
 <div class="ov" id="endOv" hidden><div class="box" id="endBox"></div></div>
 
 <script src="merge-data.js"></script>
+<script src="merge-extra.js"></script>
 <script src="merge-core.js"></script>
 <script>
 {
@@ -156,7 +157,7 @@ function spr(ctx,key,cx,by,h,flip,alpha){ const im=IMG[key]||img(key); if(!im.co
 // ---------- 문제(본편과 같은 저장 열쇠를 읽기만 한다: 선생님이 고친 문제가 있으면 그것을 씀) ----------
 function parseQ(txt){ const out=[]; for(const line of String(txt||'').split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#'))){ const p=line.split('|').map(x=>x.trim()).filter(x=>x.length>0); if(p.length<3) continue; const [q,c,...w]=p; out.push({q,c,w:w.slice(0,3)}); } return out; }
 let SAVED=null; try{ SAVED=JSON.parse(localStorage.getItem('quiz:game_data_v3')||'null'); }catch(e){}
-function questionsOf(u){ const st=SAVED&&SAVED.grades&&SAVED.grades[u.gk]&&SAVED.grades[u.gk].stages&&SAVED.grades[u.gk].stages[u.si]; const q=st&&parseQ(st.text); return q&&q.length?q:parseQ(u.q); }
+function questionsOf(u){ const st=SAVED&&SAVED.grades&&SAVED.grades[u.gk]&&SAVED.grades[u.gk].stages&&SAVED.grades[u.gk].stages[u.si]; const q=st&&parseQ(st.text); const base=q&&q.length?q:parseQ(u.q); const seen=new Set(base.map(x=>x.q)); const ex=(u.gk==='6'&&typeof EXTRA_Q!=='undefined'&&EXTRA_Q[u.name])?parseQ(EXTRA_Q[u.name]).filter(x=>!seen.has(x.q)):[]; return base.concat(ex); }
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
 
 // ---------- 시작 화면 ----------
