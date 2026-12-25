@@ -92,11 +92,12 @@ function summon(S){
 }
 function sameCells(S,i){ const u=S.cells[i]; if(!u) return []; return S.cells.map((c,j)=>c&&c.key===u.key?j:-1).filter(j=>j>=0); }
 function canMerge(S,i){ const u=S.cells[i]; return !!u && UT[u.key].g<4 && sameCells(S,i).length>=3; }
-function merge(S,i){
+// pick: 합성 문제를 맞혀 학생이 고른 영웅(없으면 무작위)
+function merge(S,i,pick){
   if(S.over||!canMerge(S,i)) return null;
   const g=UT[S.cells[i].key].g; const others=sameCells(S,i).filter(j=>j!==i).slice(0,2);
   for(const j of others){ S.cells[j]=null; S.ev.push({e:'mergeOut',i:j,to:i}); }
-  const pool=BY_G[g+1]; const key=pool[(S.rnd()*pool.length)|0];
+  const pool=BY_G[g+1]; const key=pool.includes(pick)? pick : pool[(S.rnd()*pool.length)|0];
   S.cells[i]={key, cd:0.3, born:S.t}; S.ev.push({e:'merge',i,key,g:g+1}); return key;
 }
 function sell(S,i){ const u=S.cells[i]; if(S.over||!u) return 0; const v=CFG.sell[UT[u.key].g]; S.cells[i]=null; S.gold+=v; S.ev.push({e:'sell',i,v}); return v; }

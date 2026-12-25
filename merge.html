@@ -65,6 +65,17 @@
   .cellpop .sl{background:#3a365a; color:#fff;}
   .ov{position:fixed; inset:0; z-index:20; background:#000c; display:flex; align-items:center; justify-content:center; text-align:center;}
   .ov[hidden]{display:none;}
+  .mq{position:absolute; inset:0; z-index:8; background:#0009; display:flex; align-items:center; justify-content:center; padding:8px;}
+  .mq[hidden]{display:none;}
+  .mq .box{background:#1b1930; border:3px solid #c48bff; border-radius:14px; padding:10px 14px; width:min(640px,96%); max-height:100%; overflow:auto; text-align:center;}
+  .mq h2{margin:0 0 4px; font-size:17px; color:#e2c8ff;} .mq h2,.mq .pk b{font-family:'Galmuri11',-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;}
+  .mq .q{font-size:15px; font-weight:600; margin:6px 0 8px;}
+  .mq .msg{font-size:14px; margin:6px 0 0; min-height:18px;}
+  .mq .picks{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:6px;}
+  .mq .pk{background:#2b2840; border:2px solid #4a4566; border-radius:10px; padding:6px 10px; color:#fff; min-width:110px; cursor:pointer;}
+  .mq .pk img{height:56px; image-rendering:pixelated; display:block; margin:0 auto 2px;}
+  .mq .pk small{display:block; font-size:11px; color:#bbb;}
+  .mq .pk:active{transform:scale(.96);}
   .ov .box{background:#1b1930; border:3px solid #ffd54a; border-radius:14px; padding:16px 26px; max-width:90vw;}
   .ov h1{margin:0 0 6px; color:#ffd54a; font-size:30px;}
   .ov p{margin:4px 0; font-size:15px;}
@@ -86,7 +97,7 @@
     <div class="how">
       <b>① 문제를 맞히면 골드</b>를 받아요. 골드는 문제로만 얻을 수 있어요.<br>
       <b>② 소환</b>을 누르면 무작위 영웅이 빈 칸에 나와요.<br>
-      <b>③ 같은 영웅 3명</b>이 모이면 하나를 눌러 <b>합성</b> → 다음 등급 영웅이 돼요.<br>
+      <b>③ 같은 영웅 3명</b>이 모이면 하나를 눌러 <b>합성</b> → 문제를 맞히면 다음 등급 영웅을 <b>직접 골라요</b>(틀리면 무작위).<br>
       ④ 영웅을 누른 뒤 다른 칸을 누르면 자리를 옮길 수 있어요.<br>
       몬스터가 <b>40마리</b> 쌓이거나 보스를 제한시간 안에 못 잡으면 져요. <b>15웨이브 보스</b>를 잡으면 승리!
     </div>
@@ -111,6 +122,7 @@
   <div class="mapwrap" id="mapwrap">
     <canvas id="cv"></canvas>
     <div class="banner" id="banner"></div>
+    <div class="mq" id="mq" hidden><div class="box"><h2 id="mqHead"></h2><div class="q" id="mqQ"></div><div class="choices" id="mqCh"></div><div class="msg" id="mqMsg"></div><div class="picks" id="mqPicks"></div></div></div>
     <div class="cellpop" id="cellpop"><b id="cpName"></b><small id="cpSub"></small><div class="row"><button class="mg" id="cpMerge">합성</button><button class="sl" id="cpSell">팔기</button></div></div>
   </div>
   <div class="bottom">
@@ -176,7 +188,7 @@ addEventListener('resize',resize);
 
 let S=null, UNIT=null, Q=null, raf=0, lastT=0, sel=-1, floats=[], parts=[], vfx=[], shake=0, freeze=0;
 function start(u){
-  UNIT=u; S=MG.create(u); sel=-1; floats=[]; parts=[]; vfx=[]; shake=0; freeze=0;
+  MQ=null; $('mq').hidden=true; UNIT=u; S=MG.create(u); sel=-1; floats=[]; parts=[]; vfx=[]; shake=0; freeze=0;
   const qs=questionsOf(u);
   Q={all:qs, queue:shuffle(qs.slice()), retry:[], q:null, state:'break', timer:1.0, combo:0, answered:0, correct:0, maxCombo:0};
   $('scrStart').hidden=true; $('scrGame').hidden=false; $('endOv').hidden=true; $('hLim').textContent=CFG.limit;
@@ -204,7 +216,25 @@ function updateQuiz(dt){ if(Q.state==='ask') return; Q.timer-=dt; if(Q.timer>0) 
 // 소환·합성·팔기·자리 옮기기
 $('sumBtn').onclick=()=>{ const i=MG.summon(S); if(i==null){ if(S.gold<MG.summonCost(S)) showBanner('골드가 모자라요. 문제를 맞혀 보세요!',1300); else showBanner('빈 칸이 없어요. 합성하거나 팔아 주세요',1500); } hud(); };
 $('cheat').onclick=()=>{ S.gold+=300; hud(); };
-$('cpMerge').onclick=()=>{ if(sel<0) return; const at=sel; if(MG.merge(S,at)){ sel=at; } hud(); showPop(); };
+// 합성: 문제를 하나 풀고, 맞히면 다음 등급 영웅을 직접 고름. 틀리면 정답을 보여 주고 무작위. 창이 떠 있는 동안 전투는 느리게.
+let MQ=null;
+function mergeQ(){ let q; if(Q.retry.length&&Math.random()<0.4) q=Q.retry.shift(); else { if(!Q.queue.length) Q.queue=shuffle(Q.all.slice()); q=Q.queue.shift(); } return q; }
+$('cpMerge').onclick=()=>{ if(sel<0||!MG.canMerge(S,sel)||MQ) return; const at=sel, g=UT[S.cells[at].key].g;
+  MQ={i:at,g,q:mergeQ()}; sel=-1; showPop();
+  $('mqHead').innerHTML=`<span style="color:${GR[g].c}">${UT[S.cells[at].key].n}</span> 3명 합성! 맞히면 <span style="color:${GR[g+1].c}">${GR[g+1].n}</span> 영웅을 골라요`;
+  $('mqQ').textContent=MQ.q.q; $('mqMsg').textContent=''; $('mqPicks').innerHTML='';
+  const ch=$('mqCh'); ch.innerHTML=''; const opts=shuffle([MQ.q.c,...MQ.q.w]); ch.style.gridTemplateColumns=`repeat(${opts.length},1fr)`; ch.classList.toggle('many',opts.length>2||opts.some(o=>o.length>10));
+  opts.forEach(o=>{ const b=document.createElement('button'); b.textContent=o; b.onclick=()=>mergeAnswer(o,b); ch.appendChild(b); });
+  $('mq').hidden=false; };
+function mergeAnswer(o,btn){ if(!MQ||MQ.done) return; MQ.done=true; const ok=o===MQ.q.c; Q.answered++;
+  document.querySelectorAll('#mqCh button').forEach(b=>{ b.disabled=true; if(b.textContent===MQ.q.c) b.classList.add('correct'); });
+  if(ok){ Q.correct++; SND.play('correct'); $('mqMsg').innerHTML='<b style="color:#7dff9a">정답!</b> 데려갈 영웅을 고르세요';
+    $('mqPicks').innerHTML=MG.BY_G[MQ.g+1].map(k=>{ const u=UT[k]; return `<button class="pk" data-k="${k}"><img src="${IMG[u.img].src}" alt=""><b style="color:${GR[u.g].c}">${u.n}</b><small>${PICKD[u.mv]}${u.t==='splash'?' · 범위':u.t==='multi'?` · ${u.k}마리`:''}${u.slow?' · 느리게':''}</small></button>`; }).join('');
+    $('mqPicks').querySelectorAll('.pk').forEach(b=>b.onclick=()=>finishMerge(b.dataset.k)); }
+  else { btn&&btn.classList.add('wrong'); Q.retry.push(MQ.q); SND.play('wrong'); $('mqMsg').innerHTML='<b style="color:#ff8a8a">아쉬워요!</b> 정답을 확인하세요. 영웅은 무작위로 나와요'; setTimeout(()=>finishMerge(null),2200); }
+  hud(); }
+function finishMerge(k){ if(!MQ) return; const i=MQ.i; MQ=null; $('mq').hidden=true; if(S&&!S.over) MG.merge(S,i,k); hud(); }
+const PICKD={melee:'근접 베기',arrow:'화살',orb:'마법',beam:'저격'};
 $('cpSell').onclick=()=>{ if(sel<0) return; MG.sell(S,sel); sel=-1; hud(); showPop(); };
 function cellAt(x,y){ const c=Math.floor((x-GX)/CW), r=Math.floor((y-GY)/CH); if(c<0||r<0||c>=COLS||r>=ROWS) return -1; return r*COLS+c; }
 cv.addEventListener('pointerdown',e=>{ if(!S||S.over) return; const r=cv.getBoundingClientRect(); const x=(e.clientX-r.left-offX)/scale, y=(e.clientY-r.top-offY)/scale; const i=cellAt(x,y);
@@ -253,7 +283,7 @@ function handleEvents(){ for(const e of S.ev){
   else if(e.e==='over'){ setTimeout(endGame,700); }
 } S.ev.length=0; }
 
-function endGame(){ cancelAnimationFrame(raf); sel=-1; showPop(); const acc=Q.answered?Q.correct/Q.answered:0;
+function endGame(){ cancelAnimationFrame(raf); MQ=null; $('mq').hidden=true; sel=-1; showPop(); const acc=Q.answered?Q.correct/Q.answered:0;
   const st=S.win?(acc>=0.9?3:acc>=0.7?2:1):0; SND.play(S.win?'clear':'gameover',0.7);
   $('endBox').innerHTML=`<h1>${S.win?'승리!':'아쉬워요'}</h1>${S.win?`<div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>`:`<p>${S.msg} (${S.wave}웨이브)</p>`}
     <p>정답 ${Q.correct}/${Q.answered} (${Math.round(acc*100)}%) · 최대 콤보 ${Q.maxCombo}</p><p>처치 ${S.kills} · 소환 ${S.summons}회</p>
@@ -263,7 +293,7 @@ function toStart(){ cancelAnimationFrame(raf); S=null; $('endOv').hidden=true; $
 $('quitBtn').onclick=toStart;
 
 function loop(now){ const dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
-  if(freeze>0) freeze-=dt; else if(!S.over) MG.update(S,dt);
+  if(freeze>0) freeze-=dt; else if(!S.over) MG.update(S,MQ?dt*0.3:dt);
   if(!S.over) updateQuiz(dt);
   handleEvents(); draw(dt); hud(); if(sel>=0&&!S.cells[sel]){ sel=-1; showPop(); } else if(sel>=0) $('cpMerge').disabled=!MG.canMerge(S,sel);
   raf=requestAnimationFrame(loop); }
