@@ -197,8 +197,12 @@ function start(u){
   lastT=performance.now(); cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
 }
 
-// 문제: 틀리면 정답을 보여 주고 2.5초 쉬었다가 다음 문제(찍기 방지), 틀린 문제는 나중에 다시
-function nextQ(){ let q; if(Q.retry.length&&Math.random()<0.4) q=Q.retry.shift(); else { if(!Q.queue.length) Q.queue=shuffle(Q.all.slice()); q=Q.queue.shift(); }
+// 문제: 틀리면 정답을 보여 주고 2.5초 쉬었다가 다음 문제(찍기 방지), 틀린 문제는 다른 문제 5개가 지난 뒤 다시(선생님 결정 12-26)
+const RETRY_GAP=5;
+function pickQ(){ for(const r of Q.retry) r.wait--; const i=Q.retry.findIndex(r=>r.wait<0); if(i>=0) return Q.retry.splice(i,1)[0].q;
+  if(!Q.queue.length) Q.queue=shuffle(Q.all.slice()); let q=Q.queue.shift();
+  for(let n=0;n<Q.queue.length&&Q.retry.some(r=>r.q===q);n++){ Q.queue.push(q); q=Q.queue.shift(); } return q; }
+function nextQ(){ const q=pickQ();
   Q.q=q; Q.state='ask'; renderQuiz(); }
 function renderQuiz(){ const qt=$('qtext'), ch=$('choices'); ch.innerHTML='';
   if(Q.state==='break'){ qt.className='qtext wait'; qt.textContent='다음 문제를 준비하고 있어요…'; ch.style.gridTemplateColumns='1fr'; ch.innerHTML='<button disabled style="opacity:.25">&nbsp;</button>'; return; }
@@ -209,7 +213,7 @@ function answer(o,btn){ if(Q.state!=='ask'||S.over) return; const ok=o===Q.q.c; 
   document.querySelectorAll('#choices button').forEach(b=>{ b.disabled=true; if(b.textContent===Q.q.c) b.classList.add('correct'); });
   if(ok){ Q.correct++; Q.combo++; Q.maxCombo=Math.max(Q.maxCombo,Q.combo); const v=MG.reward(S,Q.combo); SND.play('correct');
     floatText(LW/2,LH-26,`정답! +${v}G`+(Q.combo>=3?`  🔥${Q.combo}콤보`:''),'#7dff9a',22); Q.timer=0.7; }
-  else { btn&&btn.classList.add('wrong'); Q.combo=0; Q.retry.push(Q.q); SND.play('wrong'); floatText(LW/2,LH-26,'아쉬워요! 정답을 확인하세요','#ff8a8a',18); Q.timer=2.5; }
+  else { btn&&btn.classList.add('wrong'); Q.combo=0; Q.retry.push({q:Q.q,wait:RETRY_GAP}); SND.play('wrong'); floatText(LW/2,LH-26,'아쉬워요! 정답을 확인하세요','#ff8a8a',18); Q.timer=2.5; }
   Q.state='feedback'; hud(); }
 function updateQuiz(dt){ if(Q.state==='ask') return; Q.timer-=dt; if(Q.timer>0) return;
   if(Q.state==='feedback'){ Q.state='break'; Q.timer=0.8; renderQuiz(); } else nextQ(); }
@@ -219,7 +223,7 @@ $('sumBtn').onclick=()=>{ const i=MG.summon(S); if(i==null){ if(S.gold<MG.summon
 $('cheat').onclick=()=>{ S.gold+=300; hud(); };
 // 합성: 문제를 하나 풀고, 맞히면 다음 등급 영웅을 직접 고름. 틀리면 정답을 보여 주고 무작위. 창이 떠 있는 동안 전투는 느리게.
 let MQ=null;
-function mergeQ(){ let q; if(Q.retry.length&&Math.random()<0.4) q=Q.retry.shift(); else { if(!Q.queue.length) Q.queue=shuffle(Q.all.slice()); q=Q.queue.shift(); } return q; }
+function mergeQ(){ return pickQ(); }
 $('cpMerge').onclick=()=>{ if(sel<0||!MG.canMerge(S,sel)||MQ) return; const at=sel, g=UT[S.cells[at].key].g;
   MQ={i:at,g,q:mergeQ()}; sel=-1; showPop();
   $('mqHead').innerHTML=`<span style="color:${GR[g].c}">${UT[S.cells[at].key].n}</span> 3명 합성! 맞히면 <span style="color:${GR[g+1].c}">${GR[g+1].n}</span> 영웅을 골라요`;
@@ -232,7 +236,7 @@ function mergeAnswer(o,btn){ if(!MQ||MQ.done) return; MQ.done=true; const ok=o==
   if(ok){ Q.correct++; SND.play('correct'); $('mqMsg').innerHTML='<b style="color:#7dff9a">정답!</b> 데려갈 영웅을 고르세요';
     $('mqPicks').innerHTML=MG.BY_G[MQ.g+1].map(k=>{ const u=UT[k]; return `<button class="pk" data-k="${k}"><img src="${IMG[u.img].src}" alt=""><b style="color:${GR[u.g].c}">${u.n}</b><small>${PICKD[u.mv]}${u.t==='splash'?' · 범위':u.t==='multi'?` · ${u.k}마리`:''}${u.slow?' · 느리게':''}</small></button>`; }).join('');
     $('mqPicks').querySelectorAll('.pk').forEach(b=>b.onclick=()=>finishMerge(b.dataset.k)); }
-  else { btn&&btn.classList.add('wrong'); Q.retry.push(MQ.q); SND.play('wrong'); $('mqMsg').innerHTML='<b style="color:#ff8a8a">아쉬워요!</b> 정답을 확인하세요. 영웅은 무작위로 나와요'; setTimeout(()=>finishMerge(null),2200); }
+  else { btn&&btn.classList.add('wrong'); Q.retry.push({q:MQ.q,wait:RETRY_GAP}); SND.play('wrong'); $('mqMsg').innerHTML='<b style="color:#ff8a8a">아쉬워요!</b> 정답을 확인하세요. 영웅은 무작위로 나와요'; setTimeout(()=>finishMerge(null),2200); }
   hud(); }
 function finishMerge(k){ if(!MQ) return; const i=MQ.i; MQ=null; $('mq').hidden=true; if(S&&!S.over) MG.merge(S,i,k); hud(); }
 const PICKD={melee:'근접 베기',arrow:'화살',orb:'마법',beam:'저격'};
