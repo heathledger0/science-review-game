@@ -47,8 +47,13 @@ const CFG={
   comboBonus:5,      // 3연속 정답부터 추가 골드
   summonBase:20, summonStep:1,
   odds:[0.72,0.24,0.04], // 소환 등급 확률: 일반·희귀·영웅
-  sell:[8,20,50,120,300]
+  sell:[8,20,50,120,300],
+  skillEvery:6,                  // 희귀 이상은 6번 공격하면 필살 스킬 한 번
+  skillMult:[0,1.5,1.6,1.8,2],     // 등급별 스킬 피해 배수(난이도가 예전과 비슷하게 맞춤)
+  skillR:[0,75,90,110,135]       // 등급별 스킬 범위
 };
+// 필살 스킬 이름: 공격 방식마다 하나
+const SKN={melee:'회오리 베기',arrow:'화살비',orb:'메테오',beam:'관통 저격'};
 const BOSS_W={5:'mini',10:'mini',15:'boss'};
 const MOBK={normal:{hp:1,sp:70,h:34},fast:{hp:0.65,sp:105,h:30},tank:{hp:2.2,sp:48,h:44},mini:{hp:8,sp:46,h:60},boss:{hp:8,sp:42,h:84}};
 
@@ -96,7 +101,7 @@ function canMerge(S,i){ const u=S.cells[i]; return !!u && UT[u.key].g<4 && sameC
 function merge(S,i,pick){
   if(S.over||!canMerge(S,i)) return null;
   const g=UT[S.cells[i].key].g; const others=sameCells(S,i).filter(j=>j!==i).slice(0,2);
-  for(const j of others){ S.cells[j]=null; S.ev.push({e:'mergeOut',i:j,to:i}); }
+  for(const j of others){ const ok=S.cells[j].key; S.cells[j]=null; S.ev.push({e:'mergeOut',i:j,to:i,key:ok}); }
   const pool=BY_G[g+1]; const key=pool.includes(pick)? pick : pool[(S.rnd()*pool.length)|0];
   S.cells[i]={key, cd:0.3, born:S.t}; S.ev.push({e:'merge',i,key,g:g+1}); return key;
 }
@@ -104,15 +109,15 @@ function sell(S,i){ const u=S.cells[i]; if(S.over||!u) return 0; const v=CFG.sel
 // 정답 보상: 골드는 문제를 맞혀야만 들어온다
 function reward(S,combo){ const v=CFG.reward+(combo>=3?CFG.comboBonus:0); S.gold+=v; return v; }
 
-function damage(S,m,dmg,u,melee){
+function damage(S,m,dmg,u,melee,skill){
   if(m.hp<=0) return; if(u.boss&&m.boss) dmg*=u.boss;
   const crit=S.rnd()<0.1; if(crit) dmg*=1.6;
   m.hp-=dmg; m.hitT=0.12;
   if(melee&&!m.boss){ m.d=Math.max(0,m.d-10); m.kbT=0.15; } // 근접 공격은 살짝 밀어냄
   if(u.slow){ m.slowT=u.slowT; m.slowF=Math.min(m.slowF<1&&m.slowT>0?m.slowF:1,u.slow); }
   if(u.stun&&!m.boss&&S.rnd()<u.stun) m.stunT=0.4;
-  S.ev.push({e:'hit',x:m.x,y:m.y,v:dmg,crit,c:u.c,boss:m.boss});
-  if(m.hp<=0){ S.kills++; S.ev.push({e:'kill',x:m.x,y:m.y,boss:m.boss,k:m.k}); }
+  S.ev.push({e:'hit',x:m.x,y:m.y,v:dmg,crit,c:u.c,boss:m.boss,skill:!!skill});
+  if(m.hp<=0){ S.kills++; S.ev.push({e:'kill',x:m.x,y:m.y,boss:m.boss,k:m.k,key:m.key,h:m.h}); }
 }
 // 맞은 자리에서 효과: 범위 공격이면 주변까지
 function impact(S,key,T,x,y,melee){ const u=UT[key];
@@ -120,6 +125,14 @@ function impact(S,key,T,x,y,melee){ const u=UT[key];
   else if(T&&T.hp>0) damage(S,T,u.dmg,u,melee);
 }
 const SPD={arrow:620,orb:400};
+// 필살 스킬: 근접은 크게 돌진해 주변을 베고, 화살은 하늘에서 화살비, 마법은 메테오, 저격은 여러 마리를 꿰뚫는다
+function castSkill(S,c,i,u,T,inR,cx,cy){ const r=CFG.skillR[u.g];
+  if(u.mv==='beam'){ const tg=inR.slice(0,5); S.pend.push({t:0.22,skill:'beam',key:c.key,ids:tg.map(m=>m.id),x:T.x,y:T.y,r,pts:tg.map(m=>[m.x,m.y])});
+    S.ev.push({e:'skill',mv:'beam',i,x:T.x,y:T.y,fx:cx,fy:cy-24,r,c:u.c,g:u.g,pts:tg.map(m=>[m.x,m.y]),n:SKN.beam,d:0.22}); return; }
+  const d=u.mv==='melee'?0.16:u.mv==='arrow'?0.45:0.55;
+  if(u.mv==='melee') c.lunge={tx:T.x,ty:T.y,t:0,dur:0.42};
+  S.pend.push({t:d,skill:u.mv,key:c.key,tid:T.id,x:T.x,y:T.y,r});
+  S.ev.push({e:'skill',mv:u.mv,i,x:T.x,y:T.y,fx:cx,fy:cy-24,r,c:u.c,g:u.g,fire:!!u.fire,slow:!!u.slow,n:u.fire?'용의 숨결':u.slow&&u.mv==='orb'?'눈보라':SKN[u.mv],d}); }
 function update(S,dt){
   if(S.over) return;
   S.t+=dt;
@@ -147,11 +160,16 @@ function update(S,dt){
     inR.sort((a,b)=>(b.boss-a.boss)||(b.d-a.d)); // 보스 먼저, 그다음 많이 간 몬스터
     const T=inR[0], tg=u.t==='multi'? inR.slice(0,u.k) : [T];
     c.cd=u.cd; c.atk=0.25; c.face=T.x<cx?-1:1;
+    if(u.g>=1){ c.mp=(c.mp||0)+1; if(c.mp>=CFG.skillEvery){ c.mp=0; castSkill(S,c,i,u,T,inR,cx,cy); continue; } }
     if(u.mv==='melee'){ c.lunge={tx:T.x,ty:T.y,t:0,dur:0.34}; S.pend.push({t:0.13,ids:tg.map(m=>m.id),key:c.key,x:T.x,y:T.y,fx:cx,fy:cy}); }
     else if(u.mv==='beam'){ impact(S,c.key,T,T.x,T.y); S.ev.push({e:'beam',x1:cx,y1:cy-24,x2:T.x,y2:T.y,c:u.c}); }
     else for(const m of tg) S.shots.push({x:cx+c.face*10,y:cy-26,tid:m.id,tx:m.x,ty:m.y,spd:SPD[u.mv],key:c.key,mv:u.mv,c:u.c,age:0});
   }
   for(const p of S.pend){ p.t-=dt; if(p.t>0) continue; const u=UT[p.key];
+    if(p.skill){ const dmg=u.dmg*CFG.skillMult[u.g];
+      if(p.skill==='beam'){ for(const id of p.ids){ const m=byId(id); if(m) damage(S,m,dmg,u,false,true); } }
+      else { const T=byId(p.tid); if(T){ p.x=T.x; p.y=T.y; } const r2=p.r*p.r; for(const m of S.mobs) if(m.hp>0&&(m.x-p.x)**2+(m.y-p.y)**2<=r2) damage(S,m,dmg,u,p.skill==='melee',true); }
+      S.ev.push({e:'skillHit',mv:p.skill,x:p.x,y:p.y,r:p.r,c:u.c,g:u.g,fire:!!u.fire,slow:!!u.slow,pts:p.pts}); continue; }
     const T=byId(p.ids[0]); const x=T?T.x:p.x, y=T?T.y:p.y;
     if(u.t==='splash') impact(S,p.key,T,x,y,true); else for(const id of p.ids){ const m=byId(id); if(m) impact(S,p.key,m,m.x,m.y,true); }
     S.ev.push({e:'slash',x,y,fx:p.fx,fy:p.fy,c:u.c,g:u.g,fire:!!u.fire}); }
@@ -172,6 +190,6 @@ function update(S,dt){
   for(const f of S.fx) f.t-=dt; S.fx=S.fx.filter(f=>f.t>0);
 }
 
-const MG={GR,UT,BY_G,CFG,LW,LH,PR,COLS,ROWS,CW,CH,GX,GY,cellCenter,posAt,BOSS_W,create,update,summon,summonCost,canMerge,merge,sameCells,sell,reward,aliveCount};
+const MG={GR,UT,BY_G,CFG,SKN,LW,LH,PR,COLS,ROWS,CW,CH,GX,GY,cellCenter,posAt,BOSS_W,create,update,summon,summonCost,canMerge,merge,sameCells,sell,reward,aliveCount};
 if(typeof module!=='undefined'&&module.exports) module.exports=MG; else root.MG=MG;
 })(typeof window!=='undefined'?window:globalThis);
