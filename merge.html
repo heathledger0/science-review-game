@@ -54,6 +54,20 @@
   .sumbtn:disabled{background:#4a4560; box-shadow:0 5px 0 #2a2738; color:#aaa;}
   .sumbtn:disabled small{color:#bbb;}
   .sumbtn:not(:disabled):active{transform:translateY(3px); box-shadow:0 2px 0 #3f1fa6;}
+  .side{width:84px; flex-shrink:0; display:flex; flex-direction:column; gap:6px;}
+  .side button{flex:1; border:0; border-radius:10px; color:#fff; font-size:15px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15;}
+  .side button small{font-size:11px; color:#ffe9a8;}
+  .side #upBtn{background:#e07b2f; box-shadow:0 4px 0 #8a4210;} .side #lkBtn{background:#2f9e5b; box-shadow:0 4px 0 #17582f;}
+  .side button.on{outline:3px solid #fff;} .side button.ready{animation:glow 1s infinite alternate;}
+  @keyframes glow{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+  .panel{position:absolute; right:8px; bottom:8px; z-index:7; width:min(330px,92%); background:#1b1930f2; border:3px solid #e07b2f; border-radius:12px; padding:8px 10px; box-shadow:0 6px 18px #000a;}
+  .panel[hidden]{display:none;} .panel.lk{border-color:#2f9e5b;}
+  .panel h3{margin:0 0 6px; font-size:15px; display:flex; justify-content:space-between; align-items:center;} .panel h3 button{background:#3a365a; color:#fff; border:0; border-radius:6px; padding:4px 10px; font-size:13px;}
+  .panel .r{display:flex; align-items:center; gap:8px; margin:5px 0; font-size:13px;} .panel .r .nm{flex:1;} .panel .r .nm b{font-size:14px;} .panel .r .nm small{display:block; color:#bbb; font-size:11px;}
+  .panel .r button{border:0; border-radius:8px; padding:8px 10px; min-width:96px; min-height:40px; font-size:14px; background:#ffd54a; color:#3a2600; cursor:pointer;} .panel .r button:disabled{background:#555; color:#999;}
+  .panel p{margin:2px 0 6px; font-size:12px; color:#ccc;}
+  .slot{height:46px; margin:6px 0 2px; border-radius:10px; background:#000a; border:2px solid #555; display:flex; align-items:center; justify-content:center; font-size:18px;}
+  .panel h3,.panel .r button,.slot,.side button{font-family:'Galmuri11',-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; font-weight:700;}
   .banner{position:absolute; left:50%; top:12%; transform:translateX(-50%) scale(.8); background:#000c; color:#ffd54a; padding:8px 18px; border-radius:10px; font-size:18px; opacity:0; transition:all .25s; pointer-events:none; white-space:nowrap; z-index:5;}
   .banner.show{opacity:1; transform:translateX(-50%) scale(1);}
   .cellpop{position:absolute; z-index:6; background:#1b1930f2; border:2px solid #ffd54a; border-radius:10px; padding:6px 8px; display:none; text-align:center; min-width:150px; box-shadow:0 6px 18px #000a;}
@@ -99,6 +113,7 @@
       <b>② 소환</b>을 누르면 무작위 영웅이 빈 칸에 나와요.<br>
       <b>③ 같은 영웅 3명</b>이 모이면 하나를 눌러 <b>합성</b> → 문제를 맞히면 다음 등급 영웅을 <b>직접 골라요</b>(틀리면 무작위).<br>
       ④ 영웅을 누른 뒤 다른 칸을 누르면 자리를 옮길 수 있어요.<br>
+      ⑤ <b>강화</b>: 골드로 묶음별 공격력을 올려요. <b>행운석</b>: 연속으로 5문제 맞힐 때마다 1개, <b>행운 뽑기</b>로 영웅·전설에 도전해요.<br>
       몬스터가 <b>40마리</b> 쌓이거나 보스를 제한시간 안에 못 잡으면 져요. <b>15웨이브 보스</b>를 잡으면 승리!
     </div>
     <div class="roster" id="roster"></div>
@@ -123,10 +138,13 @@
     <canvas id="cv"></canvas>
     <div class="banner" id="banner"></div>
     <div class="mq" id="mq" hidden><div class="box"><h2 id="mqHead"></h2><div class="q" id="mqQ"></div><div class="choices" id="mqCh"></div><div class="msg" id="mqMsg"></div><div class="picks" id="mqPicks"></div></div></div>
+    <div class="panel" id="upPanel" hidden><h3><span>⚔ 강화 <small style="color:#bbb;font-size:11px">단계마다 공격력 +12%</small></span><button id="upClose">닫기</button></h3><div id="upRows"></div></div>
+    <div class="panel lk" id="lkPanel" hidden><h3><span>🍀 행운 뽑기 <small id="lkHave" style="color:#9be27a;font-size:12px"></small></span><button id="lkClose">닫기</button></h3><p>행운석은 연속으로 5문제 맞힐 때마다 1개 생겨요. 실패하면 꽝이에요.</p><div class="slot" id="lkSlot">?</div><div id="lkRows"></div></div>
     <div class="cellpop" id="cellpop"><b id="cpName"></b><small id="cpSub"></small><div class="row"><button class="mg" id="cpMerge">합성</button><button class="sl" id="cpSell">팔기</button></div></div>
   </div>
   <div class="bottom">
     <div class="quiz"><p class="qtext" id="qtext"></p><div class="choices" id="choices"></div></div>
+    <div class="side"><button id="upBtn">⚔ 강화<small id="upInfo">골드로</small></button><button id="lkBtn">🍀 행운<small id="lkInfo">0개</small></button></div>
     <button class="sumbtn" id="sumBtn">소환<small id="sumCost">20G</small></button>
   </div>
 </div>
@@ -189,7 +207,7 @@ addEventListener('resize',resize);
 
 let S=null, UNIT=null, Q=null, raf=0, lastT=0, sel=-1, floats=[], parts=[], vfx=[], shake=0, freeze=0, ghosts=[], later=[], flash=null;
 function start(u){
-  MQ=null; $('mq').hidden=true; UNIT=u; S=MG.create(u); sel=-1; floats=[]; parts=[]; vfx=[]; shake=0; freeze=0; ghosts=[]; later=[]; flash=null;
+  MQ=null; $('mq').hidden=true; LK=null; $('upPanel').hidden=true; $('lkPanel').hidden=true; UNIT=u; S=MG.create(u); sel=-1; floats=[]; parts=[]; vfx=[]; shake=0; freeze=0; ghosts=[]; later=[]; flash=null;
   const qs=questionsOf(u);
   Q={all:qs, queue:shuffle(qs.slice()), retry:[], q:null, state:'break', timer:1.0, combo:0, answered:0, correct:0, maxCombo:0};
   $('scrStart').hidden=true; $('scrGame').hidden=false; $('endOv').hidden=true; $('hLim').textContent=CFG.limit;
@@ -221,6 +239,33 @@ function updateQuiz(dt){ if(Q.state==='ask') return; Q.timer-=dt; if(Q.timer>0) 
 // 소환·합성·팔기·자리 옮기기
 $('sumBtn').onclick=()=>{ const i=MG.summon(S); if(i==null){ if(S.gold<MG.summonCost(S)) showBanner('골드가 모자라요. 문제를 맞혀 보세요!',1300); else showBanner('빈 칸이 없어요. 합성하거나 팔아 주세요',1500); } hud(); };
 $('cheat').onclick=()=>{ S.gold+=300; hud(); };
+// 강화와 행운 뽑기 패널(전투는 그대로 흘러감)
+let LK=null;
+function togglePanel(id){ const P=$(id), other=id==='upPanel'?'lkPanel':'upPanel'; $(other).hidden=true; P.hidden=!P.hidden; renderPanels(); }
+$('upBtn').onclick=()=>togglePanel('upPanel'); $('lkBtn').onclick=()=>togglePanel('lkPanel');
+$('upClose').onclick=()=>{ $('upPanel').hidden=true; renderPanels(); }; $('lkClose').onclick=()=>{ $('lkPanel').hidden=true; renderPanels(); };
+let panelKey='';
+function renderPanels(){ if(!S) return; // 바뀐 게 있을 때만 다시 그림(누르는 중에 버튼이 바뀌지 않게)
+  const full=S.cells.every(c=>c), key=[$('upPanel').hidden,$('lkPanel').hidden,S.up.join(),[0,1,2].map(gi=>S.gold>=MG.upCost(S,gi)?1:0).join(''),S.cells.map(c=>c?MG.upGroup(UT[c.key].g):'-').join(''),S.stones,full,!!LK].join('|');
+  if(key===panelKey) return; panelKey=key;
+  $('upBtn').classList.toggle('on',!$('upPanel').hidden); $('lkBtn').classList.toggle('on',!$('lkPanel').hidden);
+  if(!$('upPanel').hidden){ $('upRows').innerHTML=MG.UPG.map((G,gi)=>{ const lv=S.up[gi], max=lv>=CFG.upMax, c=MG.upCost(S,gi), n=S.cells.filter(x=>x&&MG.upGroup(UT[x.key].g)===gi).length;
+      return `<div class="r"><div class="nm"><b style="color:${GR[G.gs[0]].c}">${G.n}</b> Lv ${lv}/${CFG.upMax}<small>공격력 +${Math.round(lv*CFG.upDmg*100)}% · 지금 판에 ${n}명</small></div><button data-gi="${gi}" ${max||S.gold<c?'disabled':''}>${max?'최고 단계':`강화 ${c}G`}</button></div>`; }).join('');
+    $('upRows').querySelectorAll('button').forEach(b=>b.onclick=()=>{ MG.upgrade(S,+b.dataset.gi); hud(); renderPanels(); }); }
+  if(!$('lkPanel').hidden){ $('lkHave').textContent=`행운석 ${S.stones}개`;
+    $('lkRows').innerHTML=CFG.luck.map((L,ti)=>`<div class="r"><div class="nm"><b style="color:${GR[L.g].c}">${GR[L.g].n} 뽑기</b><small>행운석 ${L.cost}개 · 성공 ${Math.round(L.p*100)}%</small></div><button data-ti="${ti}" ${LK||S.stones<L.cost||full?'disabled':''}>${full?'빈 칸 없음':'도전!'}</button></div>`).join('');
+    $('lkRows').querySelectorAll('button').forEach(b=>b.onclick=()=>startLuck(+b.dataset.ti)); } }
+// 행운 뽑기: 칸이 돌아가다 멈춘 뒤 결과를 정한다
+function startLuck(ti){ const L=CFG.luck[ti]; if(LK||!S||S.over||S.stones<L.cost||S.cells.every(c=>c)) return;
+  const names=['꽝',...MG.BY_G[L.g].map(k=>UT[k].n)]; LK={ti,t:0,step:0,names}; SND.play('gacha_pull',0.5,1.2); renderPanels();
+  const tick=()=>{ if(!LK||!S) return; LK.step++; const sl=$('lkSlot'); sl.textContent=LK.names[LK.step%LK.names.length]; sl.style.color=LK.step%LK.names.length?GR[L.g].c:'#999'; SND.play('hit',0.15,1.6);
+    if(LK.step<14) setTimeout(tick,60+LK.step*9); else finishLuck(); };
+  setTimeout(tick,60); }
+function finishLuck(){ const ti=LK.ti; LK=null; const r=MG.luck(S,ti), sl=$('lkSlot');
+  if(!r){ sl.textContent='빈 칸이 없어요'; sl.style.color='#ccc'; }
+  else if(r.ok){ sl.textContent=`🎉 ${UT[r.key].n}!`; sl.style.color=GR[UT[r.key].g].c; }
+  else { sl.textContent='꽝… 다음 기회에!'; sl.style.color='#999'; }
+  hud(); renderPanels(); }
 // 합성: 문제를 하나 풀고, 맞히면 다음 등급 영웅을 직접 고름. 틀리면 정답을 보여 주고 무작위. 창이 떠 있는 동안 전투는 느리게.
 let MQ=null;
 function mergeQ(){ return pickQ(); }
@@ -261,6 +306,8 @@ function hud(){ const w=Math.max(S.wave,0); $('hWave').textContent=`웨이브 ${
   $('hTime').style.borderColor=S.boss?'#ff6b81':'#555'; $('hTime').style.color=S.boss?'#ff8a9a':'';
   const n=MG.aliveCount(S); $('hMob').textContent=n; const p=n/CFG.limit; $('hMobBar').style.width=Math.min(100,p*100)+'%'; $('hMobBar').style.background=p>0.75?'#ff6b81':p>0.5?'#ffd54a':'#7ee081';
   $('hGold').textContent=S.gold+'G'; $('hAcc').textContent=`정답 ${Q.correct}/${Q.answered}`;
+  $('lkInfo').textContent=`${S.stones}개`; $('lkBtn').classList.toggle('ready',S.stones>=CFG.luck[0].cost&&!S.cells.every(c=>c));
+  const cheap=Math.min(...[0,1,2].map(gi=>S.up[gi]>=CFG.upMax?1e9:MG.upCost(S,gi))); $('upInfo').textContent=cheap<1e9?`${cheap}G부터`:'최고 단계'; $('upBtn').classList.toggle('ready',S.gold>=cheap&&S.cells.some(c=>c));
   const cost=MG.summonCost(S); $('sumCost').textContent=cost+'G'; $('sumBtn').disabled=S.gold<cost||S.cells.every(c=>c); }
 let bannerTO; function showBanner(t,ms){ const b=$('banner'); b.textContent=t; b.classList.add('show'); clearTimeout(bannerTO); bannerTO=setTimeout(()=>b.classList.remove('show'),ms); }
 function floatText(x,y,txt,c,size){ floats.push({x,y,txt,c,size:size||14,t:1.2}); }
@@ -274,6 +321,10 @@ function handleEvents(){ for(const e of S.ev){
   else if(e.e==='summon'){ const [x,y]=cellCenter(e.i); SND.play(e.g>=2?'gacha_rare':'gacha_pull',0.5); burst(x,y,e.g>=2?18:8,[GR[e.g].c,'#fff'],e.g>=2?120:70,3); floatText(x,y-30,`${GR[e.g].n} ${UT[e.key].n}`,GR[e.g].c,e.g>=2?16:12); if(e.g>=2) shake=4; }
   else if(e.e==='merge'){ const ev=e; S.cells[e.i]&&(S.cells[e.i].born=S.t+0.32); later.push({t:0.32,f:()=>mergeFx(ev)}); }
   else if(e.e==='mergeOut'){ const [x,y]=cellCenter(e.i), [tx,ty]=cellCenter(e.to); burst(x,y,8,['#fff','#ffe066'],60,2.5); vfx.push({type:'fly',key:UT[e.key].img,x,y,tx,ty,t:0.32,T:0.32}); }
+  else if(e.e==='stone'){ SND.play('gacha_pull',0.45,1.5); floatText(LW/2,LH-50,`🍀 연속 ${CFG.stoneEvery}문제 정답! 행운석 +1`,'#9be27a',18); }
+  else if(e.e==='up'){ SND.play('upgrade',0.7,1+e.lv*0.03); S.cells.forEach((c,i)=>{ if(c&&MG.upGroup(UT[c.key].g)===e.gi){ const [x,y]=cellCenter(i); vfx.push({type:'ring',x,y,r:40,c:'#ffb13d',t:0.4,T:0.4}); burst(x,y,6,['#ffb13d','#fff'],80,2.4); floatText(x,y-30,'⚔ +','#ffb13d',13); } });
+    showBanner(`${MG.UPG[e.gi].n} 강화 Lv ${e.lv}!`,1000); }
+  else if(e.e==='luck'){ if(e.ok){ mergeFx(e); } else { SND.play('wrong',0.35); floatText(LW/2,LH/2,'꽝!','#bbb',22); } }
   else if(e.e==='sell'){ const [x,y]=cellCenter(e.i); floatText(x,y-20,`+${e.v}G`,'#ffd54a',14); }
   else if(e.e==='hit'){ const big=e.v>=250||e.skill; floats.push({x:e.x+(Math.random()*14-7),y:e.y-18,txt:Math.round(e.v)+(e.crit?'!':''),c:e.crit?'#ffd54a':e.skill?'#ff9f43':big?'#ffb13d':'#fff',size:e.crit?18:e.skill?18:big?17:12,t:e.skill?0.9:0.7,pop:e.crit||e.skill?1:0});
     SND.play('hit',0.25); if(e.crit){ SND.play('crit',0.35); freeze=Math.max(freeze,0.04); burst(e.x,e.y,6,['#ffd54a','#fff'],110,2.5); floatText(e.x,e.y-38,'치명타!','#ffd54a',13); } }
@@ -309,7 +360,7 @@ function mergeFx(e){ if(!S) return; const [x,y]=cellCenter(e.i), g=e.g, c=GR[g].
   if(g===4){ SND.play('gacha_rare',0.8,0.85); SND.play('ult_haste',0.55); SND.play('ult_shield',0.5,0.9); vfx.push({type:'pillar',x,y,w:76,c,t:1.6,T:1.6}); vfx.push({type:'rays',x,y,c,t:1.6,T:1.6});
     vfx.push({type:'ring',x,y,r:260,c:'#fff',t:0.9,T:0.9}); shake=Math.max(shake,16); freeze=Math.max(freeze,0.45); flashScr('#fff3c4',0.6,0.7); floatText(x,y-44,nm,c,24); showBanner(`🌟 신화 ${UT[e.key].n} 강림! 🌟`,2400); } }
 function flashScr(c,a,T){ flash={c,a,t:T,T}; }
-function endGame(){ cancelAnimationFrame(raf); MQ=null; $('mq').hidden=true; sel=-1; showPop(); const acc=Q.answered?Q.correct/Q.answered:0;
+function endGame(){ cancelAnimationFrame(raf); MQ=null; $('mq').hidden=true; LK=null; $('upPanel').hidden=true; $('lkPanel').hidden=true; sel=-1; showPop(); const acc=Q.answered?Q.correct/Q.answered:0;
   const st=S.win?(acc>=0.9?3:acc>=0.7?2:1):0; SND.play(S.win?'clear':'gameover',0.7);
   $('endBox').innerHTML=`<h1>${S.win?'승리!':'아쉬워요'}</h1>${S.win?`<div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>`:`<p>${S.msg} (${S.wave}웨이브)</p>`}
     <p>정답 ${Q.correct}/${Q.answered} (${Math.round(acc*100)}%) · 최대 콤보 ${Q.maxCombo}</p><p>처치 ${S.kills} · 소환 ${S.summons}회</p>
@@ -321,7 +372,7 @@ $('quitBtn').onclick=toStart;
 function loop(now){ const dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
   if(freeze>0) freeze-=dt; else if(!S.over) MG.update(S,MQ?dt*0.3:dt);
   if(!S.over) updateQuiz(dt);
-  handleEvents(); for(const L of later){ L.t-=dt; if(L.t<=0){ L.done=1; L.f(); } } later=later.filter(L=>!L.done); draw(dt); hud(); if(sel>=0&&!S.cells[sel]){ sel=-1; showPop(); } else if(sel>=0) $('cpMerge').disabled=!MG.canMerge(S,sel);
+  handleEvents(); if(((now/250)|0)!==(((now-dt*1000)/250)|0)) renderPanels(); for(const L of later){ L.t-=dt; if(L.t<=0){ L.done=1; L.f(); } } later=later.filter(L=>!L.done); draw(dt); hud(); if(sel>=0&&!S.cells[sel]){ sel=-1; showPop(); } else if(sel>=0) $('cpMerge').disabled=!MG.canMerge(S,sel);
   raf=requestAnimationFrame(loop); }
 
 // ---------- 그리기 ----------

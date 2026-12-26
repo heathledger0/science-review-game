@@ -50,8 +50,16 @@ const CFG={
   sell:[8,20,50,120,300],
   skillEvery:6,                  // 희귀 이상은 6번 공격하면 필살 스킬 한 번
   skillMult:[0,1.5,1.6,1.8,2],     // 등급별 스킬 피해 배수(난이도가 예전과 비슷하게 맞춤)
-  skillR:[0,75,90,110,135]       // 등급별 스킬 범위
+  skillR:[0,75,90,110,135],      // 등급별 스킬 범위
+  upDmg:0.12, upMax:10,          // 강화 한 단계마다 공격력 +12%, 최대 10단계
+  upBase:[30,50,80], upStep:[15,25,40], // 강화값: 묶음별 처음 값 + 단계마다 늘어나는 값
+  stoneEvery:5,                  // 연속 정답 5개마다 행운석 1개
+  luck:[{g:2,cost:1,p:0.5},{g:3,cost:3,p:0.3}], // 행운 뽑기: 영웅(행운석 1, 50%), 전설(행운석 3, 30%)
+  hpMul:1.4                      // 강화·행운 뽑기가 생겨 몬스터 체력을 1.4배로(봇 시험으로 맞춤)
 };
+// 강화 묶음: 0 일반·희귀, 1 영웅, 2 전설·신화
+const UPG=[{n:'일반·희귀',gs:[0,1]},{n:'영웅',gs:[2]},{n:'전설·신화',gs:[3,4]}];
+const upGroup=g=>g<=1?0:g===2?1:2;
 // 필살 스킬 이름: 공격 방식마다 하나
 const SKN={melee:'회오리 베기',arrow:'화살비',orb:'메테오',beam:'관통 저격'};
 const BOSS_W={5:'mini',10:'mini',15:'boss'};
@@ -60,10 +68,10 @@ const MOBK={normal:{hp:1,sp:70,h:34},fast:{hp:0.65,sp:105,h:30},tank:{hp:2.2,sp:
 function create(unit, rnd){
   rnd=rnd||Math.random;
   const S={unit, rnd, t:0, gold:CFG.startGold, wave:0, waveT:3, spawnQ:[], spawnT:0, mobs:[], cells:new Array(COLS*ROWS).fill(null),
-    shots:[], pend:[], summons:0, over:false, win:false, bossT:0, boss:null, kills:0, fx:[], ev:[], nextId:1, msg:'' };
+    shots:[], pend:[], up:[0,0,0], stones:0, lucks:0, summons:0, over:false, win:false, bossT:0, boss:null, kills:0, fx:[], ev:[], nextId:1, msg:'' };
   return S;
 }
-const hpBase=w=>24*Math.pow(1.27,w-1);
+const hpBase=w=>24*Math.pow(1.27,w-1)*(CFG.hpMul||1);
 const summonCost=S=>CFG.summonBase+S.summons*CFG.summonStep;
 const aliveCount=S=>S.mobs.length;
 
@@ -107,10 +115,22 @@ function merge(S,i,pick){
 }
 function sell(S,i){ const u=S.cells[i]; if(S.over||!u) return 0; const v=CFG.sell[UT[u.key].g]; S.cells[i]=null; S.gold+=v; S.ev.push({e:'sell',i,v}); return v; }
 // 정답 보상: 골드는 문제를 맞혀야만 들어온다
-function reward(S,combo){ const v=CFG.reward+(combo>=3?CFG.comboBonus:0); S.gold+=v; return v; }
+function reward(S,combo){ const v=CFG.reward+(combo>=3?CFG.comboBonus:0); S.gold+=v;
+  if(combo>0&&combo%CFG.stoneEvery===0){ S.stones++; S.ev.push({e:'stone',n:S.stones}); } return v; }
+// 강화: 문제로 번 골드로 묶음별 공격력을 올린다
+const upCost=(S,gi)=>CFG.upBase[gi]+CFG.upStep[gi]*S.up[gi];
+function upgrade(S,gi){ if(S.over||S.up[gi]>=CFG.upMax) return false; const c=upCost(S,gi); if(S.gold<c) return false;
+  S.gold-=c; S.up[gi]++; S.ev.push({e:'up',gi,lv:S.up[gi]}); return true; }
+// 행운 뽑기: 연속 정답으로 모은 행운석으로 높은 등급을 노린다(실패할 수 있음)
+function luck(S,ti){ const L=CFG.luck[ti]; if(S.over||S.stones<L.cost) return null;
+  const empty=S.cells.map((c,i)=>c?-1:i).filter(i=>i>=0); if(!empty.length) return null;
+  S.stones-=L.cost; S.lucks++; const ok=S.rnd()<L.p;
+  if(!ok){ S.ev.push({e:'luck',ok:false,ti}); return {ok:false}; }
+  const i=empty[(S.rnd()*empty.length)|0], key=BY_G[L.g][(S.rnd()*BY_G[L.g].length)|0];
+  S.cells[i]={key, cd:0.3, born:S.t}; S.ev.push({e:'luck',ok:true,ti,i,key,g:L.g}); return {ok:true,i,key}; }
 
 function damage(S,m,dmg,u,melee,skill){
-  if(m.hp<=0) return; if(u.boss&&m.boss) dmg*=u.boss;
+  if(m.hp<=0) return; if(u.boss&&m.boss) dmg*=u.boss; dmg*=1+CFG.upDmg*S.up[upGroup(u.g)];
   const crit=S.rnd()<0.1; if(crit) dmg*=1.6;
   m.hp-=dmg; m.hitT=0.12;
   if(melee&&!m.boss){ m.d=Math.max(0,m.d-10); m.kbT=0.15; } // 근접 공격은 살짝 밀어냄
@@ -190,6 +210,6 @@ function update(S,dt){
   for(const f of S.fx) f.t-=dt; S.fx=S.fx.filter(f=>f.t>0);
 }
 
-const MG={GR,UT,BY_G,CFG,SKN,LW,LH,PR,COLS,ROWS,CW,CH,GX,GY,cellCenter,posAt,BOSS_W,create,update,summon,summonCost,canMerge,merge,sameCells,sell,reward,aliveCount};
+const MG={GR,UT,BY_G,CFG,SKN,UPG,upGroup,upCost,upgrade,luck,LW,LH,PR,COLS,ROWS,CW,CH,GX,GY,cellCenter,posAt,BOSS_W,create,update,summon,summonCost,canMerge,merge,sameCells,sell,reward,aliveCount};
 if(typeof module!=='undefined'&&module.exports) module.exports=MG; else root.MG=MG;
 })(typeof window!=='undefined'?window:globalThis);
