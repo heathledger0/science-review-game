@@ -49,8 +49,12 @@
   .how b{color:#ffd54a;}
   .pick{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:6px 0 14px;}
   select{font-size:17px; padding:10px 12px; border-radius:10px; background:#2b2840; color:#fff; border:2px solid #6a6090;}
-  .roster{display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:8px;}
-  .roster div{text-align:center; font-size:11px; color:#ccc; background:#0006; border-radius:10px; padding:6px 2px; border:1px solid #ffffff14;}
+  .tier{margin:0 0 10px;} .tier h3{margin:0 0 6px; font-size:15px; display:flex; align-items:center; gap:8px;} .tier h3::after{content:''; flex:1; height:2px; background:linear-gradient(90deg,var(--c),#0000);}
+  .tier h3 small{font-size:11px; color:#aaa; font-weight:400;}
+  .roster{display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px;}
+  .roster div{text-align:center; font-size:11px; color:#ddd; background:#0007; border:2px solid #ffffff22; border-radius:10px; padding:6px 2px;}
+  .roster div{background:radial-gradient(circle at 50% 35%, color-mix(in srgb,var(--c) 28%,#0000), #0008 70%); border-radius:10px; padding:6px 2px; border:2px solid color-mix(in srgb,var(--c) 55%,#0000);}
+  .roster div.hi{box-shadow:0 0 14px color-mix(in srgb,var(--c) 60%,#0000); animation:tglow 2s ease-in-out infinite alternate;} @keyframes tglow{to{box-shadow:0 0 24px var(--c)}}
   .roster img{height:48px; image-rendering:pixelated; display:block; margin:0 auto 2px;}
   .roster span{display:block; font-weight:700;}
   .sheet h2,.startbtn,.ghost,.title .kicker,.title .tag{font-family:'Galmuri11',-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; font-weight:700;}
@@ -150,7 +154,7 @@
     ⑤ <b>강화</b>: 골드로 묶음별 공격력을 올려요. <b>행운석</b>: 연속으로 5문제 맞힐 때마다 1개, <b>행운 뽑기</b>로 영웅·전설에 도전해요.<br>
     몬스터가 <b id="howLim">35</b>마리 쌓이거나 보스를 제한시간 안에 못 잡으면 져요. <b>15웨이브 보스</b>를 잡으면 승리!
   </div></div></div>
-<div class="sheet" id="rosterOv" hidden><div class="box"><button class="x" data-close>닫기</button><h2>🛡 영웅 도감</h2><div class="roster" id="roster"></div></div></div>
+<div class="sheet" id="rosterOv" hidden><div class="box"><button class="x" data-close>닫기</button><h2>🛡 영웅 도감</h2><div id="roster"></div></div></div>
 
 <div class="scr" id="scrGame" hidden>
   <div class="hud">
@@ -209,7 +213,11 @@ function questionsOf(u){ const st=SAVED&&SAVED.grades&&SAVED.grades[u.gk]&&SAVED
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
 
 // ---------- 시작 화면 ----------
-$('roster').innerHTML=Object.values(UT).map(u=>`<div><img src="${IMG[u.img].src}" alt=""><span style="color:${GR[u.g].c}">${GR[u.g].n}</span>${u.n}</div>`).join('');
+// 영웅 도감: 등급별로 묶어 보여 줌
+const PICKD={melee:'근접 베기',arrow:'화살',orb:'마법',beam:'저격'};
+const TIERD=['소환으로 가장 자주 나와요','소환이나 일반 3명 합성','희귀 3명 합성이나 행운 뽑기','영웅 3명 합성이나 행운 뽑기','전설 3명 합성으로만'];
+$('roster').innerHTML=GR.map((G,g)=>{ const us=Object.values(UT).filter(u=>u.g===g); if(!us.length) return '';
+  return `<div class="tier" style="--c:${G.c}"><h3 style="color:${G.c}">${'★'.repeat(g+1)} ${G.n} <small>${TIERD[g]}</small></h3><div class="roster">${us.map(u=>`<div class="${g>=3?'hi':''}"><img src="${IMG[u.img].src}" alt=""><span style="color:${G.c}">${u.n}</span>${PICKD[u.mv]}</div>`).join('')}</div></div>`; }).join('');
 const grades=[...new Set(UNITS.map(u=>u.grade))];
 $('selGrade').innerHTML=grades.map(g=>`<option>${GLAB(g)}</option>`).join('');
 function fillUnits(){ const g=grades[$('selGrade').selectedIndex]; const list=UNITS.filter(u=>u.grade===g).sort((a,b)=>a.ord-b.ord);
@@ -326,7 +334,6 @@ function mergeAnswer(o,btn){ if(!MQ||MQ.done) return; MQ.done=true; const ok=o==
   else { btn&&btn.classList.add('wrong'); Q.retry.push({q:MQ.q,wait:RETRY_GAP}); SND.play('wrong'); $('mqMsg').innerHTML='<b style="color:#ff8a8a">아쉬워요!</b> 정답을 확인하세요. 영웅은 무작위로 나와요'; setTimeout(()=>finishMerge(null),2200); }
   hud(); }
 function finishMerge(k){ if(!MQ) return; const i=MQ.i; MQ=null; $('mq').hidden=true; if(S&&!S.over) MG.merge(S,i,k); hud(); }
-const PICKD={melee:'근접 베기',arrow:'화살',orb:'마법',beam:'저격'};
 $('cpSell').onclick=()=>{ if(sel<0) return; MG.sell(S,sel); sel=-1; hud(); showPop(); };
 function cellAt(x,y){ const c=Math.floor((x-GX)/CW), r=Math.floor((y-GY)/CH); if(c<0||r<0||c>=COLS||r>=ROWS) return -1; return r*COLS+c; }
 cv.addEventListener('pointerdown',e=>{ if(!S||S.over) return; const r=cv.getBoundingClientRect(); const x=(e.clientX-r.left-offX)/scale, y=(e.clientY-r.top-offY)/scale; const i=cellAt(x,y);
