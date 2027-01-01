@@ -13,22 +13,47 @@
   .gt,.btn,.hud .pill,.title h1,.title small,.ov h1,.banner,.sumbtn,.cellpop b,.cellpop button{font-family:'Galmuri11',-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; font-weight:700;}
   .scr{position:fixed; inset:0; display:flex; flex-direction:column;} .scr[hidden]{display:none;}
   /* 시작 화면 */
-  #scrStart{background:#120f24 url(assets/v2/title.jpg) center/cover no-repeat; align-items:center; justify-content:center; overflow:auto;}
-  #scrStart::before{content:''; position:absolute; inset:0; background:#0f0c22d9;}
-  .title{position:relative; text-align:center; max-width:720px; padding:12px 18px;}
-  .title small{display:block; color:#ffe9a8; font-size:14px; letter-spacing:.2em;}
-  .title h1{margin:2px 0 8px; font-size:min(9vh,40px); color:#ffd54a; text-shadow:0 4px 0 #6b3d00,0 7px 0 #000;}
-  .proto{display:inline-block; background:#ff6b81; color:#fff; font-size:12px; border-radius:99px; padding:2px 10px; margin-bottom:8px;}
-  .how{font-size:14px; line-height:1.5; color:#ddd; text-align:left; background:#0008; border-radius:10px; padding:8px 14px; margin:0 auto 10px; max-width:560px;}
-  .how b{color:#ffd54a;}
-  .pick{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:10px;}
-  select{font-size:16px; padding:8px 10px; border-radius:8px; background:#2b2840; color:#fff; border:2px solid #4a4566;}
+  #scrStart{background:#07050f; align-items:center; justify-content:center; overflow:hidden;}
+  #scrStart .bg{position:absolute; inset:-4%; background:url(assets/v2/title.jpg) center/cover no-repeat; animation:kb 28s ease-in-out infinite alternate; filter:saturate(1.15) contrast(1.05);}
+  @keyframes kb{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.16) translate(-2%,-1.5%)}}
+  #scrStart .shade{position:absolute; inset:0; background:radial-gradient(ellipse at 50% 42%, #0000 0%, #07050f55 45%, #07050fee 100%), linear-gradient(#07050fcc 0%, #0000 30%, #0000 55%, #07050ff2 100%);}
+  #scrStart .rays{position:absolute; left:50%; top:38%; width:160vmax; height:160vmax; margin:-80vmax 0 0 -80vmax; background:repeating-conic-gradient(from 0deg, #ffd54a12 0deg 6deg, #0000 6deg 18deg); animation:spin 60s linear infinite; mask:radial-gradient(circle, #000 0%, #0000 45%); -webkit-mask:radial-gradient(circle, #000 0%, #0000 45%);}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #embers{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
+  .title{position:relative; text-align:center; padding:12px 18px; display:flex; flex-direction:column; align-items:center;}
+  .title .kicker{font-size:min(3.2vh,18px); color:#ffe9a8; letter-spacing:.55em; padding-left:.55em; display:flex; align-items:center; gap:14px; text-shadow:0 2px 8px #000;}
+  .title .kicker::before,.title .kicker::after{content:''; width:min(12vw,90px); height:2px; background:linear-gradient(90deg,#0000,#ffd54a);}
+  .title .kicker::after{transform:scaleX(-1);}
+  .title h1{position:relative; margin:4px 0 2px; font-size:min(17vh,112px); line-height:1.05; letter-spacing:.04em; background:linear-gradient(180deg,#fff6c9 0%,#ffd54a 40%,#f08a1c 70%,#b8520a 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 4px 0 #5a2a00) drop-shadow(0 8px 0 #1a0a00) drop-shadow(0 0 24px #ffb13d66); animation:float 4s ease-in-out infinite;}
+  .title h1::after{content:attr(data-t); position:absolute; inset:0; background:linear-gradient(110deg,#0000 35%,#ffffffcc 50%,#0000 65%); background-size:250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 4.5s ease-in-out infinite;}
+  @keyframes shine{0%,55%{background-position:150% 0}100%{background-position:-100% 0}}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  .title .tag{font-size:min(3vh,16px); color:#e8dcff; letter-spacing:.12em; margin-bottom:min(5vh,34px); text-shadow:0 2px 6px #000;}
   .btn{background:#ffd54a; color:#3a2600; border:0; border-radius:12px; padding:12px 34px; font-size:20px; box-shadow:0 5px 0 #a67c00; cursor:pointer;}
   .btn:active{transform:translateY(3px); box-shadow:0 2px 0 #a67c00;}
-  .roster{display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin:6px 0 10px;}
-  .roster div{width:60px; text-align:center; font-size:10px; color:#ccc;}
-  .roster img{height:44px; image-rendering:pixelated; display:block; margin:0 auto;}
+  .startbtn{position:relative; font-size:min(4.6vh,26px); padding:min(2.2vh,14px) min(9vw,64px); border-radius:14px; background:linear-gradient(180deg,#ffe58a,#ffc21a 55%,#f09a00); color:#3a1d00; border:3px solid #fff3c2; box-shadow:0 6px 0 #8a5200, 0 0 0 4px #00000066, 0 0 28px #ffc21a88; letter-spacing:.1em; animation:pulse 1.6s ease-in-out infinite;}
+  .startbtn:active{transform:translateY(4px); box-shadow:0 2px 0 #8a5200, 0 0 0 4px #00000066;}
+  @keyframes pulse{0%,100%{box-shadow:0 6px 0 #8a5200,0 0 0 4px #00000066,0 0 18px #ffc21a66}50%{box-shadow:0 6px 0 #8a5200,0 0 0 4px #00000066,0 0 40px #ffd54acc}}
+  .subbtns{display:flex; gap:10px; margin-top:min(3vh,18px);}
+  .ghost{background:#0009; color:#f3e9ff; border:2px solid #ffffff44; border-radius:10px; padding:min(1.4vh,9px) 18px; font-size:min(2.8vh,15px); cursor:pointer; backdrop-filter:blur(3px);}
+  .ghost:active{transform:scale(.96);}
+  .proto{position:absolute; top:10px; right:12px; background:#ff6b81cc; color:#fff; font-size:12px; border-radius:99px; padding:3px 10px; z-index:2;}
+  /* 첫 화면에서 여는 창 */
+  .sheet{position:fixed; inset:0; z-index:15; background:#000b; display:flex; align-items:center; justify-content:center; padding:12px;}
+  .sheet[hidden]{display:none;}
+  .sheet .box{position:relative; background:linear-gradient(180deg,#221c3f,#15112a); border:3px solid #ffd54a; border-radius:16px; padding:14px 18px; width:min(640px,96vw); max-height:94vh; overflow:auto; box-shadow:0 0 40px #ffd54a33;}
+  .sheet h2{margin:0 0 10px; color:#ffd54a; font-size:20px; text-align:center;}
+  .sheet .x{position:absolute; top:8px; right:10px; background:#3a365a; color:#fff; border:0; border-radius:8px; padding:6px 12px; font-size:14px; cursor:pointer;}
+  .how{font-size:14px; line-height:1.6; color:#ddd; text-align:left;}
+  .how b{color:#ffd54a;}
+  .pick{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:6px 0 14px;}
+  select{font-size:17px; padding:10px 12px; border-radius:10px; background:#2b2840; color:#fff; border:2px solid #6a6090;}
+  .roster{display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:8px;}
+  .roster div{text-align:center; font-size:11px; color:#ccc; background:#0006; border-radius:10px; padding:6px 2px; border:1px solid #ffffff14;}
+  .roster img{height:48px; image-rendering:pixelated; display:block; margin:0 auto 2px;}
   .roster span{display:block; font-weight:700;}
+  .sheet h2,.startbtn,.ghost,.title .kicker,.title .tag{font-family:'Galmuri11',-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; font-weight:700;}
   /* 전투 화면 */
   .hud{height:38px; display:flex; align-items:center; gap:10px; padding:0 10px; background:#2a2a31; font-size:14px; flex-shrink:0;}
   .hud .sp{flex:1}
@@ -104,23 +129,28 @@
 <div class="rot">기기를 가로로 돌려 주세요 🔄</div>
 
 <div class="scr" id="scrStart">
+  <div class="bg"></div><div class="rays"></div><div class="shade"></div><canvas id="embers"></canvas>
+  <div class="proto">시제품 · 학생 화면에는 아직 없어요</div>
   <div class="title">
-    <small>지식의 탑</small>
-    <h1 class="gt">소환 디펜스</h1>
-    <div class="proto">시제품 · 학생 화면에는 아직 없어요</div>
-    <div class="how">
-      <b>① 문제를 맞히면 골드</b>를 받아요. 골드는 문제로만 얻을 수 있어요.<br>
-      <b>② 소환</b>을 누르면 무작위 영웅이 빈 칸에 나와요.<br>
-      <b>③ 같은 영웅 3명</b>이 모이면 하나를 눌러 <b>합성</b> → 문제를 맞히면 다음 등급 영웅을 <b>직접 골라요</b>(틀리면 무작위).<br>
-      ④ 영웅을 누른 뒤 다른 칸을 누르면 자리를 옮길 수 있어요.<br>
-      ⑤ <b>강화</b>: 골드로 묶음별 공격력을 올려요. <b>행운석</b>: 연속으로 5문제 맞힐 때마다 1개, <b>행운 뽑기</b>로 영웅·전설에 도전해요.<br>
-      몬스터가 <b>40마리</b> 쌓이거나 보스를 제한시간 안에 못 잡으면 져요. <b>15웨이브 보스</b>를 잡으면 승리!
-    </div>
-    <div class="roster" id="roster"></div>
-    <div class="pick"><select id="selGrade"></select><select id="selUnit"></select></div>
-    <button class="btn" id="goBtn">시작하기</button>
+    <div class="kicker">지식의 탑</div>
+    <h1 class="gt" data-t="소환 디펜스">소환 디펜스</h1>
+    <div class="tag">문제를 맞혀 영웅을 소환하라</div>
+    <button class="btn startbtn" id="openPick">게임 시작</button>
+    <div class="subbtns"><button class="ghost" id="openHow">📜 게임 방법</button><button class="ghost" id="openRoster">🛡 영웅 도감</button></div>
   </div>
 </div>
+<div class="sheet" id="pickOv" hidden><div class="box" style="text-align:center"><button class="x" data-close>닫기</button><h2>어느 단원으로 싸울까요?</h2>
+  <div class="pick"><select id="selGrade"></select><select id="selUnit"></select></div><button class="btn startbtn" id="goBtn" style="animation:none">출전!</button></div></div>
+<div class="sheet" id="howOv" hidden><div class="box"><button class="x" data-close>닫기</button><h2>📜 게임 방법</h2>
+  <div class="how">
+    <b>① 문제를 맞히면 골드</b>를 받아요. 골드는 문제로만 얻을 수 있어요.<br>
+    <b>② 소환</b>을 누르면 무작위 영웅이 빈 칸에 나와요.<br>
+    <b>③ 같은 영웅 3명</b>이 모이면 하나를 눌러 <b>합성</b> → 문제를 맞히면 다음 등급 영웅을 <b>직접 골라요</b>(틀리면 무작위).<br>
+    ④ 영웅을 누른 뒤 다른 칸을 누르면 자리를 옮길 수 있어요.<br>
+    ⑤ <b>강화</b>: 골드로 묶음별 공격력을 올려요. <b>행운석</b>: 연속으로 5문제 맞힐 때마다 1개, <b>행운 뽑기</b>로 영웅·전설에 도전해요.<br>
+    몬스터가 <b id="howLim">35</b>마리 쌓이거나 보스를 제한시간 안에 못 잡으면 져요. <b>15웨이브 보스</b>를 잡으면 승리!
+  </div></div></div>
+<div class="sheet" id="rosterOv" hidden><div class="box"><button class="x" data-close>닫기</button><h2>🛡 영웅 도감</h2><div class="roster" id="roster"></div></div></div>
 
 <div class="scr" id="scrGame" hidden>
   <div class="hud">
@@ -185,7 +215,19 @@ $('selGrade').innerHTML=grades.map(g=>`<option>${GLAB(g)}</option>`).join('');
 function fillUnits(){ const g=grades[$('selGrade').selectedIndex]; const list=UNITS.filter(u=>u.grade===g).sort((a,b)=>a.ord-b.ord);
   $('selUnit').innerHTML=list.map(u=>`<option value="${UNITS.indexOf(u)}">${defTitle(u)}</option>`).join(''); }
 $('selGrade').onchange=fillUnits; fillUnits();
-$('goBtn').onclick=()=>start(UNITS[+$('selUnit').value]);
+$('goBtn').onclick=()=>{ $('pickOv').hidden=true; start(UNITS[+$('selUnit').value]); };
+$('howLim').textContent=CFG.limit;
+$('openPick').onclick=()=>{ $('pickOv').hidden=false; }; $('openHow').onclick=()=>{ $('howOv').hidden=false; }; $('openRoster').onclick=()=>{ $('rosterOv').hidden=false; };
+document.querySelectorAll('.sheet').forEach(o=>{ o.addEventListener('click',e=>{ if(e.target===o||e.target.hasAttribute('data-close')) o.hidden=true; }); });
+// 첫 화면: 떠오르는 불씨(첫 화면이 보일 때만 움직임)
+(()=>{ const c=$('embers'); if(!c||!c.getContext) return; const x=c.getContext('2d'); let W=0,H=0,P=[],last=0;
+  function fit(){ const r=c.getBoundingClientRect(), d=Math.min(2,window.devicePixelRatio||1); W=r.width; H=r.height; c.width=W*d; c.height=H*d; x.setTransform(d,0,0,d,0,0); }
+  function add(){ P.push({x:Math.random()*W, y:H+10, vy:20+Math.random()*45, vx:(Math.random()-0.5)*14, s:1+Math.random()*2.6, a:0.4+Math.random()*0.6, w:Math.random()*6, hue:Math.random()<0.8?'255,190,80':'190,150,255'}); }
+  function tick(t){ requestAnimationFrame(tick); if($('scrStart').hidden) return; const dt=Math.min(0.05,(t-last)/1000||0); last=t; if(!W) fit();
+    if(P.length<70&&Math.random()<0.5) add(); x.clearRect(0,0,W,H);
+    for(const p of P){ p.y-=p.vy*dt; p.x+=(p.vx+Math.sin(t/700+p.w)*8)*dt; const fade=Math.min(1,(p.y/H)*1.6); x.fillStyle=`rgba(${p.hue},${p.a*fade})`; x.shadowColor=`rgba(${p.hue},1)`; x.shadowBlur=8; x.fillRect(p.x,p.y,p.s,p.s); }
+    x.shadowBlur=0; P=P.filter(p=>p.y>-10); }
+  addEventListener('resize',()=>{ W=0; }); requestAnimationFrame(tick); })();
 
 // ---------- 소리(본편 효과음 재사용) ----------
 const SND=(()=>{ let ctx=null, on=true; const BUF={}, last={};
