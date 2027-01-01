@@ -198,13 +198,16 @@ const {GR,UT,CFG,LW,LH,PR,COLS,ROWS,CW,CH,GX,GY,cellCenter}=MG;
 // ---------- 그림 ----------
 const IMG={};
 function img(k,path){ if(IMG[k]) return IMG[k]; const im=new Image(); im.src=path||`assets/v2/${k}.png`; IMG[k]=im; return im; }
+// 숨쉬기 모션(시제품): 그림 여러 장을 번갈아 보여 줌. 첫 장이 도감·효과에 쓰는 대표 그림
+const ANIM={hero_hunter:{n:8,fps:7.5,path:i=>`assets/v2/anim/hunter_idle_${i}.png`}};
+for(const k in ANIM){ const A=ANIM[k]; for(let i=0;i<A.n;i++) img(k+'#'+i,A.path(i)); IMG[k]=IMG[k+'#0']; }
 Object.values(UT).forEach(u=>img(u.img));
 ['earth','matter','energy','life'].forEach(d=>img('bg_'+d,`assets/v2/bg_${d}.jpg`));
 Object.values(DOM_MOBS).flat().forEach(m=>img('mob_'+m)); Object.values(DOM_MINI).forEach(m=>img('mini_'+m));
 const FACE={sword:1,archer:1,mage:-1,spear:1,crossbow:1,frost:-1,knight:-1,hunter:1,wizard:-1,sniper:1,time:-1,dragon:1};
 const TINT={}; function tinted(key,color){ const id=key+color; if(TINT[id]) return TINT[id]; const im=IMG[key]; if(!im||!im.complete||!im.width) return null; const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0); x.globalCompositeOperation='source-atop'; x.fillStyle=color; x.fillRect(0,0,c.width,c.height); return TINT[id]=c; }
 function sprT(ctx,key,color,a,cx,by,h,flip){ const c=tinted(key,color); if(!c) return; const w=c.width*h/c.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); ctx.globalAlpha=a; ctx.drawImage(c,-w/2,-h,w,h); ctx.restore(); }
-function spr(ctx,key,cx,by,h,flip,alpha){ const im=IMG[key]||img(key); if(!im.complete||!im.width) return; const w=im.width*h/im.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); if(alpha!=null) ctx.globalAlpha=alpha; ctx.drawImage(im,-w/2,-h,w,h); ctx.restore(); }
+function spr(ctx,key,cx,by,h,flip,alpha){ const A=ANIM[key]; const im=A? IMG[key+'#'+((performance.now()/1000*A.fps|0)%A.n)] : IMG[key]||img(key); if(!im.complete||!im.width) return; const w=im.width*h/im.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); if(alpha!=null) ctx.globalAlpha=alpha; ctx.drawImage(im,-w/2,-h,w,h); ctx.restore(); }
 
 // ---------- 문제(본편과 같은 저장 열쇠를 읽기만 한다: 선생님이 고친 문제가 있으면 그것을 씀) ----------
 function parseQ(txt){ const out=[]; for(const line of String(txt||'').split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#'))){ const p=line.split('|').map(x=>x.trim()).filter(x=>x.length>0); if(p.length<3) continue; const [q,c,...w]=p; out.push({q,c,w:w.slice(0,3)}); } return out; }
