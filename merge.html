@@ -199,15 +199,18 @@ const {GR,UT,CFG,LW,LH,PR,COLS,ROWS,CW,CH,GX,GY,cellCenter}=MG;
 const IMG={};
 function img(k,path){ if(IMG[k]) return IMG[k]; const im=new Image(); im.src=path||`assets/v2/${k}.png`; IMG[k]=im; return im; }
 // 숨쉬기 모션(시제품): 그림 여러 장을 번갈아 보여 줌. 첫 장이 도감·효과에 쓰는 대표 그림
-const ANIM={hero_hunter:{n:8,fps:7.5,path:i=>`assets/v2/anim/hunter_idle_${i}.png`,atk:5,atkPath:i=>`assets/v2/anim/hunter_atk_${i}.png`}};
+const AN=(nm,fps)=>({n:8,fps,path:i=>`assets/v2/anim/${nm}_idle_${i}.png`,atk:5,atkPath:i=>`assets/v2/anim/${nm}_atk_${i}.png`});
+const ANIM={hero_hunter:AN('hunter',7.5),hero_knight:AN('knight',6),hero_wizard:AN('wizard',6.5),hero_sniper:AN('sniper',5.5),hero_time:AN('time',6)};
 for(const k in ANIM){ const A=ANIM[k]; for(let i=0;i<A.n;i++) img(k+'#'+i,A.path(i)); for(let i=0;i<(A.atk||0);i++) img(k+'#a'+i,A.atkPath(i)); IMG[k]=IMG[k+'#0']; }
 // 공격 동작: 쏘기 전 0.35초 동안 화살 꺼내기→당기기→겨누기, 쏜 뒤 놓기→내리기
-function atkFrame(c,u){ const A=ANIM[u.img]; if(!A||!A.atk) return null; if(c.atk>0){ c._shotT=S.t; return u.img+'#a'+(c.atk>0.125?3:4); }
+function atkFrame(c,u){ const A=ANIM[u.img]; if(!A||!A.atk) return null;
+  if(c.lunge){ const k=c.lunge.t/c.lunge.dur; return u.img+'#a'+Math.min(4,(k*5)|0); } // 근접: 돌진하는 동안 숙이기→뛰어들기→베기→거두기
+  if(c.atk>0){ c._shotT=S.t; return u.img+'#a'+(c.atk>0.125?3:4); }
   if(c._shotT!=null&&S.t-c._shotT<u.cd+0.2&&c.cd>0&&c.cd<0.35){ const p=1-c.cd/0.35; return u.img+'#a'+(p<0.33?0:p<0.66?1:2); } return null; }
 Object.values(UT).forEach(u=>img(u.img));
 ['earth','matter','energy','life'].forEach(d=>img('bg_'+d,`assets/v2/bg_${d}.jpg`));
 Object.values(DOM_MOBS).flat().forEach(m=>img('mob_'+m)); Object.values(DOM_MINI).forEach(m=>img('mini_'+m));
-const FACE={sword:1,archer:1,mage:-1,spear:1,crossbow:1,frost:-1,knight:-1,hunter:1,wizard:-1,sniper:1,time:-1,dragon:1};
+const FACE={sword:1,archer:1,mage:-1,spear:1,crossbow:1,frost:-1,knight:1,hunter:1,wizard:1,sniper:1,time:1,dragon:1};
 const TINT={}; function tinted(key,color){ const id=key+color; if(TINT[id]) return TINT[id]; const im=IMG[key]; if(!im||!im.complete||!im.width) return null; const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0); x.globalCompositeOperation='source-atop'; x.fillStyle=color; x.fillRect(0,0,c.width,c.height); return TINT[id]=c; }
 function sprT(ctx,key,color,a,cx,by,h,flip){ const c=tinted(key,color); if(!c) return; const w=c.width*h/c.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); ctx.globalAlpha=a; ctx.drawImage(c,-w/2,-h,w,h); ctx.restore(); }
 function spr(ctx,key,cx,by,h,flip,alpha){ const A=ANIM[key]; const im=A? IMG[key+'#'+((performance.now()/1000*A.fps|0)%A.n)] : IMG[key]||img(key); if(!im.complete||!im.width) return; const w=im.width*h/im.height; ctx.save(); ctx.translate(cx,by); if(flip) ctx.scale(-1,1); if(alpha!=null) ctx.globalAlpha=alpha; ctx.drawImage(im,-w/2,-h,w,h); ctx.restore(); }
@@ -463,7 +466,7 @@ function draw(dt){
       if(k<0.5) for(let j=1;j<=3;j++){ const fj=Math.max(0,f-j*0.18); sprT(ctx,u.img,u.c,0.25-j*0.06,cx+dx/D*reach*fj,cy+CH/2-10+dy/D*reach*fj,h,flip); } }
     else if(c.atk>0){ const k=c.atk/0.25; ox=-face*4*k; sq=1-0.06*k; } // 원거리: 쏠 때 뒤로 반동
     if(c.cast>0){ c.cast-=dt; const k=c.cast/0.35; sq*=1+0.18*Math.sin(k*Math.PI); oy-=Math.sin(k*Math.PI)*8; sprT(ctx,u.img,u.c,0.55*k,cx+ox,cy+CH/2-10+oy,h*1.08,flip); }
-    const af=c.lunge?null:atkFrame(c,u); ctx.save(); ctx.translate(cx+ox,cy+CH/2-10+oy); ctx.scale(1/sq,sq); spr(ctx,af||u.img,0,0,af?h*IMG[af].height/IMG[u.img].height:h,flip); ctx.restore();
+    const af=atkFrame(c,u); ctx.save(); ctx.translate(cx+ox,cy+CH/2-10+oy); ctx.scale(1/sq,sq); spr(ctx,af||u.img,0,0,af?h*IMG[af].height/IMG[u.img].height:h,flip); ctx.restore();
     if(g>=1){ const mp=(c.mp||0)/MG.CFG.skillEvery, bw=40; ctx.fillStyle='#0009'; ctx.fillRect(cx-bw/2,y+CH-19,bw,4); ctx.fillStyle=mp>=0.83?'#fff':GR[g].c; ctx.fillRect(cx-bw/2,y+CH-19,bw*mp,4); }
     // 별(등급)
     ctx.fillStyle=GR[g].c; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('★'.repeat(g+1),cx,y+CH-6);
